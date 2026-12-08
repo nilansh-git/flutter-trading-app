@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../../shared/widgets/common_widgets.dart';
+import '../../buy_sell_ticket/views/buy_sell_ticket_screen.dart';
+import '../widgets/holding_header.dart';
+import '../widgets/holding_tile.dart';
+
+class HoldingsScreen extends ConsumerWidget {
+  const HoldingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final symbolOrder = ref.watch(sortedHoldingSymbolsProvider);
+    final wallet = ref.watch(walletProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Holdings'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: Text(
+                'Cash: ${wallet.balance.asCurrency}',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: symbolOrder.symbols.isEmpty
+          ? EmptyStateWidget(
+              icon: Icons.account_balance_outlined,
+              title: 'No Holdings',
+              subtitle: 'Place a Buy order to start building your portfolio',
+              action: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => BuySellTicketScreen(
+                        initialSymbol: AppConstants.stockSymbols.first,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Buy Stock'),
+              ),
+            )
+          : Column(
+              children: [
+                const HoldingsSummaryCard(),
+                const HoldingsSortBar(),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: symbolOrder.symbols.length,
+                    itemBuilder: (context, index) {
+                      final symbol = symbolOrder.symbols[index];
+                      return HoldingTile(
+                        key: ValueKey('holding-$symbol'),
+                        symbol: symbol,
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
