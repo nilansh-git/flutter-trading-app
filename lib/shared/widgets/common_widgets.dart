@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/models/stock.dart';
+import '../../core/providers/app_providers.dart';
+import '../../core/utils/haptics.dart';
 import '../theme/app_theme.dart';
 
 /// Formats currency values in INR.
@@ -79,21 +82,23 @@ class _PriceFlashState extends State<PriceFlash>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _opacityAnimation,
-      child: widget.child,
-      builder: (context, child) {
-        final alpha = _controller.isAnimating ? _opacityAnimation.value : 0.0;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: alpha > 0
-                ? _flashColor.withValues(alpha: alpha)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: child,
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _opacityAnimation,
+        child: widget.child,
+        builder: (context, child) {
+          final alpha = _controller.isAnimating ? _opacityAnimation.value : 0.0;
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: alpha > 0
+                  ? _flashColor.withValues(alpha: alpha)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: child,
+          );
+        },
+      ),
     );
   }
 }
@@ -231,9 +236,7 @@ class EmptyStateWidget extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppTheme.textSecondary,
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
             if (action != null) ...[
@@ -299,9 +302,9 @@ class _ShimmerLoaderState extends State<ShimmerLoader>
             borderRadius: widget.borderRadius ?? BorderRadius.circular(8),
             gradient: LinearGradient(
               colors: [
-                AppTheme.cardColor,
-                AppTheme.borderColor.withValues(alpha: 0.3),
-                AppTheme.cardColor,
+                Theme.of(context).cardColor,
+                Theme.of(context).dividerColor.withValues(alpha: 0.35),
+                Theme.of(context).cardColor,
               ],
               stops: [
                 (_animation.value - 0.3).clamp(0.0, 1.0),
@@ -394,4 +397,24 @@ Future<String?> showInputDialog(
       ],
     ),
   );
+}
+
+/// AppBar / Rail button to toggle between Dark and Light trading themes.
+class ThemeToggleButton extends ConsumerWidget {
+  const ThemeToggleButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    final isDark = mode == ThemeMode.dark;
+
+    return IconButton(
+      icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+      tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+      onPressed: () {
+        AppHaptics.selection();
+        ref.read(themeModeProvider.notifier).toggle();
+      },
+    );
+  }
 }
