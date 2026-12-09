@@ -60,11 +60,6 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
         ),
         actions: [
           const ThemeToggleButton(),
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: _showCreateWatchlistDialog,
-            tooltip: 'Create Watchlist',
-          ),
           if (selectedWatchlist != null)
             PopupMenuButton<String>(
               onSelected: (action) =>
@@ -121,20 +116,13 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
             AppHaptics.selection();
             setState(() => _selectedWatchlistId = id);
           },
+          onCreate: _showCreateWatchlistDialog,
           onManage: _showManageWatchlistsSheet,
         ),
       ),
       body: selectedWatchlist == null
           ? _buildEmptyState()
           : _buildWatchlistContent(selectedWatchlist),
-      floatingActionButton: selectedWatchlist != null
-          ? FloatingActionButton.extended(
-              onPressed: () => _showAddStockDialog(selectedWatchlist!.id),
-              tooltip: 'Add Stock',
-              icon: const Icon(Icons.add),
-              label: const Text('Add Stock'),
-            )
-          : null,
     );
   }
 
@@ -156,7 +144,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       return EmptyStateWidget(
         icon: Icons.search_off,
         title: 'Watchlist is Empty',
-        subtitle: 'Add stocks to start tracking live prices & trends',
+        subtitle: 'Add stocks to "${watchlist.name}" to track live prices',
         action: ElevatedButton.icon(
           onPressed: () => _showAddStockDialog(watchlist.id),
           icon: const Icon(Icons.add),
@@ -174,29 +162,55 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
           }).toList()
         : watchlist.stockSymbols;
 
+    final theme = Theme.of(context);
+
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-          child: TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Filter ${watchlist.name}...',
-              prefixIcon: const Icon(Icons.search, size: 18),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    )
-                  : null,
-            ),
-            onChanged: (v) => setState(() => _searchQuery = v),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Filter ${watchlist.name}...',
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 17),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 36,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _showAddStockDialog(watchlist.id),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Add', style: TextStyle(fontSize: 12.5)),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor:
+                        theme.colorScheme.primary.withValues(alpha: 0.14),
+                    foregroundColor: theme.colorScheme.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         if (isFiltering)
@@ -204,7 +218,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(
               'Clear filter to drag-reorder stocks',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: theme.textTheme.bodySmall,
             ),
           ),
         const TradingColumnHeader(
@@ -217,7 +231,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
               ? EmptyStateWidget(
                   icon: Icons.filter_alt_off,
                   title: 'No Matching Stocks',
-                  subtitle: 'No stocks in "${watchlist.name}" match "$_searchQuery"',
+                  subtitle:
+                      'No stocks in "${watchlist.name}" match "$_searchQuery"',
                 )
               : isFiltering
                   ? ListView.builder(
@@ -256,7 +271,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                               adjusted: true,
                             );
                       },
-                      footer: const SizedBox(height: 88),
+                      footer: const SizedBox(height: 24),
                     ),
         ),
       ],
@@ -273,12 +288,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       key: ValueKey('watchlist-${watchlist.id}-$symbol'),
       direction: DismissDirection.endToStart,
       background: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: AppTheme.primaryRed.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        color: AppTheme.primaryRed.withValues(alpha: 0.85),
         alignment: Alignment.centerRight,
         child: const Row(
           mainAxisSize: MainAxisSize.min,
@@ -293,7 +304,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
           ],
         ),
       ),
-      onDismissed: (_) => _removeStockWithUndo(watchlist.id, symbol, originalIndex),
+      onDismissed: (_) =>
+          _removeStockWithUndo(watchlist.id, symbol, originalIndex),
       child: WatchlistTile(
         symbol: symbol,
         onTap: () => _navigateToBuySell(symbol),
@@ -303,9 +315,10 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
             ? ReorderableDragStartListener(
                 index: originalIndex,
                 child: Padding(
-                  padding: const EdgeInsets.all(6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
                   child: Icon(Icons.drag_indicator,
-                      size: 20, color: Theme.of(context).hintColor),
+                      size: 18, color: Theme.of(context).hintColor),
                 ),
               )
             : null,

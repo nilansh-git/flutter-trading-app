@@ -20,6 +20,7 @@ class LivePricesScreen extends ConsumerStatefulWidget {
 
 class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
   bool _showControls = false;
+  bool _showSearch = false;
   final _searchController = TextEditingController();
 
   @override
@@ -37,6 +38,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
     final searchQuery = ref.watch(marketSearchQueryProvider);
     final currentFilter = ref.watch(marketFilterProvider);
     final currentSort = ref.watch(marketSortProvider);
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -52,7 +54,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.only(right: 2),
             child: Center(
               child: LiveFeedStatusDot(
                 isRunning: feed.isRunning,
@@ -61,8 +63,23 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
             ),
           ),
           IconButton(
+            icon: Icon(_showSearch ? Icons.search_off : Icons.search),
+            tooltip: 'Search Stocks',
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _searchController.clear();
+                  ref.read(marketSearchQueryProvider.notifier).state = '';
+                }
+              });
+            },
+          ),
+          IconButton(
             icon: Icon(_showControls ? Icons.tune : Icons.tune_outlined),
             tooltip: 'Configure Tick Rate & Telemetry',
+            visualDensity: VisualDensity.compact,
             onPressed: () => setState(() => _showControls = !_showControls),
           ),
           const ThemeToggleButton(),
@@ -70,84 +87,143 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
       ),
       body: Column(
         children: [
-          if (_showControls) _StressTelemetryPanel(tickInterval: tickInterval),
-          const _MarketPulseBanner(),
-          // Search + Sort + Filter strip
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            child: _showControls
+                ? _StressTelemetryPanel(tickInterval: tickInterval)
+                : const SizedBox.shrink(),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: _showSearch
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: TextField(
+                      controller: _searchController,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        hintText: 'Search stock or sector...',
+                        prefixIcon: const Icon(Icons.search, size: 18),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        suffixIcon: searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 17),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  ref
+                                      .read(marketSearchQueryProvider.notifier)
+                                      .state = '';
+                                },
+                              )
+                            : null,
+                      ),
+                      onChanged: (v) {
+                        ref.read(marketSearchQueryProvider.notifier).state = v;
+                      },
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          // Single compact Market Control Strip: Filters + Breadth + Sort
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            color: theme.scaffoldBackgroundColor,
             child: Row(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Search stock or sector...',
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      suffixIcon: searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                ref
-                                    .read(marketSearchQueryProvider.notifier)
-                                    .state = '';
-                              },
-                            )
-                          : null,
-                    ),
-                    onChanged: (v) {
-                      ref.read(marketSearchQueryProvider.notifier).state = v;
-                    },
+                // Compact Segmented Filter Pills
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: theme.cardColor,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.dividerColor, width: 0.6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: MarketFilter.values.map((filter) {
+                      final selected = currentFilter == filter;
+                      return InkWell(
+                        onTap: () {
+                          AppHaptics.selection();
+                          ref.read(marketFilterProvider.notifier).state =
+                              filter;
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? theme.colorScheme.primary
+                                    .withValues(alpha: 0.16)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            filter.label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w500,
+                              color: selected
+                                  ? theme.colorScheme.primary
+                                  : theme.textTheme.bodyMedium?.color,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<MarketSort>(
-                    value: currentSort,
-                    dropdownColor: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    icon: const Icon(Icons.sort, size: 18),
-                    items: MarketSort.values
-                        .map((s) => DropdownMenuItem(
-                              value: s,
-                              child: Text(s.label,
-                                  style: const TextStyle(fontSize: 12.5)),
-                            ))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        AppHaptics.selection();
-                        ref.read(marketSortProvider.notifier).state = v;
-                      }
-                    },
+                const Spacer(),
+                const _CompactBreadthPill(),
+                const SizedBox(width: 6),
+                PopupMenuButton<MarketSort>(
+                  tooltip: 'Sort Market',
+                  initialValue: currentSort,
+                  onSelected: (v) {
+                    AppHaptics.selection();
+                    ref.read(marketSortProvider.notifier).state = v;
+                  },
+                  itemBuilder: (context) => MarketSort.values
+                      .map((s) => PopupMenuItem(
+                            value: s,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  s == currentSort
+                                      ? Icons.check
+                                      : Icons.sort,
+                                  size: 16,
+                                  color: s == currentSort
+                                      ? theme.colorScheme.primary
+                                      : theme.hintColor,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(s.label,
+                                    style: const TextStyle(fontSize: 13)),
+                              ],
+                            ),
+                          ))
+                      .toList(),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: theme.cardColor,
+                      borderRadius: BorderRadius.circular(8),
+                      border:
+                          Border.all(color: theme.dividerColor, width: 0.6),
+                    ),
+                    child: Icon(Icons.sort, size: 16, color: theme.hintColor),
                   ),
                 ),
               ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-            child: Row(
-              children: MarketFilter.values.map((filter) {
-                final selected = currentFilter == filter;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(filter.label,
-                        style: const TextStyle(fontSize: 12)),
-                    selected: selected,
-                    onSelected: (_) {
-                      AppHaptics.selection();
-                      ref.read(marketFilterProvider.notifier).state = filter;
-                    },
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                );
-              }).toList(),
             ),
           ),
           const TradingColumnHeader(
@@ -191,8 +267,8 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
   }
 }
 
-class _MarketPulseBanner extends ConsumerWidget {
-  const _MarketPulseBanner();
+class _CompactBreadthPill extends ConsumerWidget {
+  const _CompactBreadthPill();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,81 +276,34 @@ class _MarketPulseBanner extends ConsumerWidget {
     final theme = Theme.of(context);
     final adv = pulse.advancers;
     final dec = pulse.decliners;
-    final total = pulse.total;
-    final advRatio = total > 0 ? adv / total : 0.5;
-    final avg = pulse.avgChangePercent;
-    final avgColor = avg >= 0 ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 2),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.dividerColor, width: 0.6),
       ),
-      child: Column(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Market Breadth',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$adv Up',
-                      style: const TextStyle(
-                        color: AppTheme.primaryGreen,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                    Text(' • ', style: theme.textTheme.bodySmall),
-                    Text(
-                      '$dec Down',
-                      style: const TextStyle(
-                        color: AppTheme.primaryRed,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Avg ${avg.asPercent}%',
-                style: TextStyle(
-                  color: avgColor,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+          Text(
+            '$adv▲',
+            style: const TextStyle(
+              color: AppTheme.primaryGreen,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: Container(
-              height: 4,
-              width: double.infinity,
-              color: total > 0 ? AppTheme.primaryRed : theme.dividerColor,
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: advRatio.clamp(0.0, 1.0),
-                child: Container(color: AppTheme.primaryGreen),
-              ),
+          const SizedBox(width: 4),
+          Text(
+            '$dec▼',
+            style: const TextStyle(
+              color: AppTheme.primaryRed,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -519,7 +548,7 @@ class StockCard extends ConsumerWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: theme.dividerColor, width: 0.5),
@@ -560,14 +589,14 @@ class StockCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Sparkline(
                   points: history,
                   color: priceColor,
                   width: 48,
                   height: 24,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   flex: 3,
                   child: Column(

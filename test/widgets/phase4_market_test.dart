@@ -99,7 +99,7 @@ void main() {
     });
 
     testWidgets(
-        'Live Market displays Market Breadth, Telemetry HUD, and search filter',
+        'Live Market displays Breadth pill, Telemetry HUD, and search filter',
         (tester) async {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
@@ -107,7 +107,8 @@ void main() {
       await tester.tap(find.text('Live Prices'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Market Breadth'), findsOneWidget);
+      expect(find.text('10▲'), findsOneWidget);
+      expect(find.text('0▼'), findsOneWidget);
       expect(find.text('LIVE'), findsNothing); // paused because startTicking=false
       expect(find.text('PAUSED'), findsOneWidget);
 
@@ -119,7 +120,9 @@ void main() {
       expect(find.text('Updates/s'), findsOneWidget);
       expect(find.text('UI Frame'), findsOneWidget);
 
-      // Search for Infosys
+      // Open collapsible search bar and search for Infosys
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
       await tester.enterText(
           find.widgetWithText(TextField, 'Search stock or sector...'), 'INFY');
       await tester.pumpAndSettle();

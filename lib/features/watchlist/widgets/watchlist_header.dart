@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/watchlist.dart';
 
-/// Sleek Zerodha Kite-style underline tab strip for switching watchlists.
+/// Sleek underline tab strip for switching, creating, and managing watchlists.
 class WatchlistHeader extends ConsumerWidget implements PreferredSizeWidget {
   final List<Watchlist> watchlists;
   final String? selectedWatchlistId;
   final ValueChanged<String> onSelect;
+  final VoidCallback? onCreate;
   final VoidCallback? onManage;
 
   const WatchlistHeader({
@@ -14,6 +15,7 @@ class WatchlistHeader extends ConsumerWidget implements PreferredSizeWidget {
     required this.watchlists,
     required this.selectedWatchlistId,
     required this.onSelect,
+    this.onCreate,
     this.onManage,
   });
 
@@ -22,10 +24,6 @@ class WatchlistHeader extends ConsumerWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (watchlists.isEmpty) {
-      return const SizedBox(height: 44);
-    }
-
     final theme = Theme.of(context);
     final activeColor = theme.colorScheme.primary;
 
@@ -40,65 +38,91 @@ class WatchlistHeader extends ConsumerWidget implements PreferredSizeWidget {
       child: Row(
         children: [
           Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: watchlists.length,
-              itemBuilder: (context, index) {
-                final watchlist = watchlists[index];
-                final isSelected = watchlist.id == selectedWatchlistId;
-
-                return InkWell(
-                  onTap: () => onSelect(watchlist.id),
-                  child: Container(
+            child: watchlists.isEmpty
+                ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: isSelected ? activeColor : Colors.transparent,
-                          width: 2.5,
-                        ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'No watchlists',
+                        style: theme.textTheme.bodySmall,
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          watchlist.name,
-                          style: TextStyle(
-                            fontWeight:
-                                isSelected ? FontWeight.w700 : FontWeight.w500,
-                            fontSize: 13.5,
-                            color: isSelected
-                                ? activeColor
-                                : theme.textTheme.bodyMedium?.color,
+                  )
+                : ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    itemCount: watchlists.length,
+                    itemBuilder: (context, index) {
+                      final watchlist = watchlists[index];
+                      final isSelected = watchlist.id == selectedWatchlistId;
+
+                      return InkWell(
+                        onTap: () => onSelect(watchlist.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: isSelected
+                                    ? activeColor
+                                    : Colors.transparent,
+                                width: 2.5,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                watchlist.name,
+                                style: TextStyle(
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  fontSize: 13.5,
+                                  color: isSelected
+                                      ? activeColor
+                                      : theme.textTheme.bodyMedium?.color,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${watchlist.length}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? activeColor
+                                      : theme.hintColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${watchlist.length}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? activeColor
-                                : theme.hintColor,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
-          if (onManage != null)
+          if (onCreate != null)
+            IconButton(
+              icon: Icon(Icons.add_circle_outline,
+                  size: 19, color: activeColor),
+              tooltip: 'Create Watchlist',
+              onPressed: onCreate,
+              visualDensity: VisualDensity.compact,
+            ),
+          if (onManage != null && watchlists.isNotEmpty)
             IconButton(
               icon: Icon(Icons.reorder, size: 19, color: theme.hintColor),
               tooltip: 'Manage & Reorder Watchlists',
               onPressed: onManage,
+              visualDensity: VisualDensity.compact,
             ),
         ],
       ),

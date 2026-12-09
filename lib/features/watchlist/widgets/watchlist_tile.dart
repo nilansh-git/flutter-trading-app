@@ -37,7 +37,7 @@ class WatchlistTile extends ConsumerWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: theme.dividerColor, width: 0.5),
@@ -47,10 +47,10 @@ class WatchlistTile extends ConsumerWidget {
               children: [
                 if (dragHandle != null) ...[
                   dragHandle!,
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                 ],
                 StockBadge(symbol: symbol, isUp: isUp, size: 30),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   flex: 3,
                   child: Column(

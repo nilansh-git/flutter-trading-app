@@ -102,8 +102,11 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
       _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
+class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  late final AnimationController _tabFadeController;
+  late final Animation<double> _tabFadeAnimation;
 
   static const List<Widget> _screens = [
     WatchlistScreen(),
@@ -161,6 +164,14 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
+    _tabFadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+      value: 1.0,
+    );
+    _tabFadeAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
+      CurvedAnimation(parent: _tabFadeController, curve: Curves.easeOutCubic),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final storage = ref.read(storageServiceProvider);
@@ -177,10 +188,27 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    _tabFadeController.dispose();
+    super.dispose();
+  }
+
   void _onSelectIndex(int index) {
     if (_selectedIndex == index) return;
     AppHaptics.selection();
+    _tabFadeController.forward(from: 0.0);
     setState(() => _selectedIndex = index);
+  }
+
+  Widget _buildTabStack() {
+    return FadeTransition(
+      opacity: _tabFadeAnimation,
+      child: IndexedStack(
+        index: _selectedIndex,
+        children: _screens,
+      ),
+    );
   }
 
   @override
@@ -218,10 +246,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
                 ),
                 const VerticalDivider(width: 1),
                 Expanded(
-                  child: IndexedStack(
-                    index: _selectedIndex,
-                    children: _screens,
-                  ),
+                  child: _buildTabStack(),
                 ),
               ],
             ),
@@ -229,10 +254,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
         }
 
         return Scaffold(
-          body: IndexedStack(
-            index: _selectedIndex,
-            children: _screens,
-          ),
+          body: _buildTabStack(),
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
               border: Border(
