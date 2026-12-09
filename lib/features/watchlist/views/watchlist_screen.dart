@@ -48,7 +48,16 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Watchlist'),
+        titleSpacing: 14,
+        title: const Row(
+          children: [
+            AppLogoMark(size: 24),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text('Watchlists', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           const ThemeToggleButton(),
           IconButton(
@@ -168,15 +177,15 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
           child: TextField(
             controller: _searchController,
             decoration: InputDecoration(
               hintText: 'Filter ${watchlist.name}...',
-              prefixIcon: const Icon(Icons.search, size: 20),
+              prefixIcon: const Icon(Icons.search, size: 18),
               isDense: true,
               contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear, size: 18),
@@ -212,7 +221,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                 )
               : isFiltering
                   ? ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: EdgeInsets.zero,
                       itemCount: filteredSymbols.length,
                       itemBuilder: (context, index) {
                         final symbol = filteredSymbols[index];
@@ -227,7 +236,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                     )
                   : ReorderableListView.builder(
                       buildDefaultDragHandles: false,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: EdgeInsets.zero,
                       itemCount: filteredSymbols.length,
                       itemBuilder: (context, index) {
                         final symbol = filteredSymbols[index];

@@ -201,13 +201,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
                   labelType: isExtended
                       ? NavigationRailLabelType.none
                       : NavigationRailLabelType.all,
-                  leading: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Icon(
-                      Icons.candlestick_chart,
-                      color: Theme.of(context).colorScheme.primary,
-                      size: 28,
-                    ),
+                  leading: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: AppLogoMark(size: 32),
                   ),
                   trailing: const Expanded(
                     child: Align(
@@ -237,12 +233,22 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
             index: _selectedIndex,
             children: _screens,
           ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _selectedIndex,
-            onDestinationSelected: _onSelectIndex,
-            destinations: _destinations,
-            height: 70,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(context).dividerColor,
+                  width: 0.6,
+                ),
+              ),
+            ),
+            child: NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: _onSelectIndex,
+              destinations: _destinations,
+              height: 66,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            ),
           ),
         );
       },

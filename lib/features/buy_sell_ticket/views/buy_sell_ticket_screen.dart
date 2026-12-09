@@ -403,39 +403,47 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Side selection
-              Row(
-                children: [
-                  Expanded(
-                    child: _SideButton(
-                      label: 'BUY',
-                      selected: isBuy,
-                      color: AppTheme.primaryGreen,
-                      onTap: () {
-                        AppHaptics.selection();
-                        setState(() {
-                          _side = OrderSide.buy;
-                          _errorMessage = null;
-                        });
-                      },
+              // Side selection (modern segmented pill switch)
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.dividerColor, width: 0.8),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SideButton(
+                        label: 'BUY',
+                        selected: isBuy,
+                        color: AppTheme.primaryGreen,
+                        onTap: () {
+                          AppHaptics.selection();
+                          setState(() {
+                            _side = OrderSide.buy;
+                            _errorMessage = null;
+                          });
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _SideButton(
-                      label: 'SELL',
-                      selected: !isBuy,
-                      color: AppTheme.primaryRed,
-                      onTap: () {
-                        AppHaptics.selection();
-                        setState(() {
-                          _side = OrderSide.sell;
-                          _errorMessage = null;
-                        });
-                      },
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _SideButton(
+                        label: 'SELL',
+                        selected: !isBuy,
+                        color: AppTheme.primaryRed,
+                        onTap: () {
+                          AppHaptics.selection();
+                          setState(() {
+                            _side = OrderSide.sell;
+                            _errorMessage = null;
+                          });
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -616,24 +624,27 @@ class _SideButton extends StatelessWidget {
     final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+      borderRadius: BorderRadius.circular(9),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.18) : theme.cardColor,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected ? color : theme.dividerColor,
-            width: selected ? 2 : 1,
-          ),
+          color: selected ? color : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? color : theme.textTheme.bodyMedium?.color,
+            color: selected
+                ? (color == AppTheme.primaryGreen
+                    ? const Color(0xFF042F24)
+                    : Colors.white)
+                : theme.textTheme.bodyMedium?.color,
             fontWeight: FontWeight.w700,
-            fontSize: 15,
+            fontSize: 14,
+            letterSpacing: 0.5,
           ),
         ),
       ),

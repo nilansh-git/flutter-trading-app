@@ -40,7 +40,16 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Live Market'),
+        titleSpacing: 14,
+        title: const Row(
+          children: [
+            AppLogoMark(size: 24),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text('Live Market', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 4),
@@ -65,7 +74,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
           const _MarketPulseBanner(),
           // Search + Sort + Filter strip
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
             child: Row(
               children: [
                 Expanded(
@@ -73,10 +82,10 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                     controller: _searchController,
                     decoration: InputDecoration(
                       hintText: 'Search stock or sector...',
-                      prefixIcon: const Icon(Icons.search, size: 19),
+                      prefixIcon: const Icon(Icons.search, size: 18),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 9),
+                          horizontal: 12, vertical: 8),
                       suffixIcon: searchQuery.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 18),
@@ -100,12 +109,12 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                     value: currentSort,
                     dropdownColor: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(10),
-                    icon: const Icon(Icons.sort, size: 19),
+                    icon: const Icon(Icons.sort, size: 18),
                     items: MarketSort.values
                         .map((s) => DropdownMenuItem(
                               value: s,
                               child: Text(s.label,
-                                  style: const TextStyle(fontSize: 13)),
+                                  style: const TextStyle(fontSize: 12.5)),
                             ))
                         .toList(),
                     onChanged: (v) {
@@ -155,8 +164,8 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                   )
                 : ListView.builder(
                     key: const ValueKey('live-prices-list'),
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    itemExtent: 100,
+                    padding: EdgeInsets.zero,
+                    itemExtent: 86,
                     itemCount: symbolOrder.symbols.length,
                     itemBuilder: (context, index) {
                       final symbol = symbolOrder.symbols[index];
@@ -191,16 +200,18 @@ class _MarketPulseBanner extends ConsumerWidget {
     final theme = Theme.of(context);
     final adv = pulse.advancers;
     final dec = pulse.decliners;
+    final total = pulse.total;
+    final advRatio = total > 0 ? adv / total : 0.5;
     final avg = pulse.avgChangePercent;
     final avgColor = avg >= 0 ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor, width: 0.8),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.dividerColor, width: 0.6),
       ),
       child: Column(
         children: [
@@ -225,19 +236,16 @@ class _MarketPulseBanner extends ConsumerWidget {
                       style: const TextStyle(
                         color: AppTheme.primaryGreen,
                         fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        fontSize: 11.5,
                       ),
                     ),
-                    Text(
-                      ' • ',
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    Text(' • ', style: theme.textTheme.bodySmall),
                     Text(
                       '$dec Down',
                       style: const TextStyle(
                         color: AppTheme.primaryRed,
                         fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
@@ -249,34 +257,23 @@ class _MarketPulseBanner extends ConsumerWidget {
                 style: TextStyle(
                   color: avgColor,
                   fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: SizedBox(
-              height: 5,
-              child: Row(
-                children: [
-                  if (adv > 0)
-                    Expanded(
-                      flex: adv,
-                      child: Container(color: AppTheme.primaryGreen),
-                    ),
-                  if (dec > 0)
-                    Expanded(
-                      flex: dec,
-                      child: Container(color: AppTheme.primaryRed),
-                    ),
-                  if (adv == 0 && dec == 0)
-                    Expanded(
-                      child: Container(color: theme.dividerColor),
-                    ),
-                ],
+            child: Container(
+              height: 4,
+              width: double.infinity,
+              color: total > 0 ? AppTheme.primaryRed : theme.dividerColor,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: advRatio.clamp(0.0, 1.0),
+                child: Container(color: AppTheme.primaryGreen),
               ),
             ),
           ),
@@ -351,7 +348,7 @@ class _StressTelemetryPanelState extends ConsumerState<_StressTelemetryPanel> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(bottom: BorderSide(color: theme.dividerColor)),
@@ -385,25 +382,25 @@ class _StressTelemetryPanelState extends ConsumerState<_StressTelemetryPanel> {
                 },
                 icon: Icon(
                   feed.isRunning ? Icons.pause_circle : Icons.play_circle,
-                  size: 17,
+                  size: 16,
                 ),
                 label: Text(feed.isRunning ? 'Pause' : 'Resume'),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Wrap(
-            spacing: 8,
+            spacing: 6,
             runSpacing: 6,
             children: presets.map((preset) {
               final isSelected = widget.tickInterval == preset.$2;
               return ChoiceChip(
-                label: Text(preset.$1, style: const TextStyle(fontSize: 12)),
+                label: Text(preset.$1, style: const TextStyle(fontSize: 11.5)),
                 selected: isSelected,
                 onSelected: (_) {
                   AppHaptics.selection();
@@ -413,7 +410,7 @@ class _StressTelemetryPanelState extends ConsumerState<_StressTelemetryPanel> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
             children: [
               _TelemetryChip(
@@ -465,7 +462,7 @@ class _TelemetryChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: highlight ? AppTheme.accentOrange : theme.dividerColor,
-            width: 0.8,
+            width: 0.7,
           ),
         ),
         child: Column(
@@ -492,6 +489,7 @@ class _TelemetryChip extends StatelessWidget {
   }
 }
 
+/// Dense, edge-to-edge hairline-divided stock row for Live Market.
 class StockCard extends ConsumerWidget {
   final String symbol;
   final VoidCallback? onTap;
@@ -513,18 +511,23 @@ class StockCard extends ConsumerWidget {
     final isUp = stock.isUp;
     final priceColor = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
     final companyName = AppConstants.stockNames[symbol] ?? symbol;
+    final theme = Theme.of(context);
 
     return RepaintBoundary(
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Material(
+        color: theme.scaffoldBackgroundColor,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: theme.dividerColor, width: 0.5),
+              ),
+            ),
             child: Row(
               children: [
-                StockBadge(symbol: symbol, isUp: isUp),
+                StockBadge(symbol: symbol, isUp: isUp, size: 32),
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 3,
@@ -534,18 +537,17 @@ class StockCard extends ConsumerWidget {
                     children: [
                       Text(
                         symbol,
-                        style:
-                            Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                ),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         companyName,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
-                            ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
@@ -558,14 +560,14 @@ class StockCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Sparkline(
                   points: history,
                   color: priceColor,
-                  width: 52,
-                  height: 26,
+                  width: 48,
+                  height: 24,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   flex: 3,
                   child: Column(
@@ -577,24 +579,21 @@ class StockCard extends ConsumerWidget {
                         tickVersion: stock.tickVersion,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1),
+                              horizontal: 4, vertical: 1),
                           child: Text(
                             stock.lastPrice.asCurrency,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
-                                ),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
                             textAlign: TextAlign.right,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       ChangePillBadge(
                         change: stock.change,
                         changePercent: stock.changePercent,

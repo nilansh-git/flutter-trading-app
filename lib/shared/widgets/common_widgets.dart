@@ -419,15 +419,50 @@ class ThemeToggleButton extends ConsumerWidget {
   }
 }
 
+/// Compact app brand logo rendered from assets with safe icon fallback.
+class AppLogoMark extends StatelessWidget {
+  final double size;
+
+  const AppLogoMark({super.key, this.size = 28});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.25),
+      child: Image.asset(
+        'assets/images/app_logo.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (context, _, __) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: AppTheme.primaryGreen.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(size * 0.25),
+          ),
+          child: Icon(
+            Icons.candlestick_chart,
+            size: size * 0.65,
+            color: AppTheme.primaryGreen,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Compact ticker monogram badge for trading rows.
 class StockBadge extends StatelessWidget {
   final String symbol;
   final bool isUp;
+  final double size;
 
   const StockBadge({
     super.key,
     required this.symbol,
     required this.isUp,
+    this.size = 32,
   });
 
   @override
@@ -436,19 +471,12 @@ class StockBadge extends StatelessWidget {
     final label = symbol.length >= 2 ? symbol.substring(0, 2) : symbol;
 
     return Container(
-      width: 36,
-      height: 36,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            accent.withValues(alpha: 0.20),
-            accent.withValues(alpha: 0.06),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: accent.withValues(alpha: 0.22), width: 0.8),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -456,8 +484,8 @@ class StockBadge extends StatelessWidget {
         style: TextStyle(
           color: accent,
           fontWeight: FontWeight.w700,
-          fontSize: 12,
-          letterSpacing: 0.4,
+          fontSize: 11,
+          letterSpacing: 0.3,
         ),
       ),
     );
@@ -491,9 +519,8 @@ class ChangePillBadge extends StatelessWidget {
         vertical: compact ? 2 : 3,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.25), width: 0.8),
       ),
       child: Text(
         compact ? '$arrow $pctStr' : '$changeStr ($pctStr)',
@@ -697,11 +724,12 @@ class TradingColumnHeader extends StatelessWidget {
     );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.65),
+        color: theme.scaffoldBackgroundColor,
         border: Border(
-          bottom: BorderSide(color: theme.dividerColor, width: 0.8),
+          top: BorderSide(color: theme.dividerColor, width: 0.5),
+          bottom: BorderSide(color: theme.dividerColor, width: 0.5),
         ),
       ),
       child: Row(

@@ -17,14 +17,23 @@ class HoldingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Holdings'),
+        titleSpacing: 14,
+        title: const Row(
+          children: [
+            AppLogoMark(size: 24),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text('Holdings', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: Center(
               child: Text(
                 'Cash: ${wallet.balance.asCurrency}',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -65,8 +74,8 @@ class HoldingsScreen extends ConsumerWidget {
                 ),
                 Expanded(
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    itemExtent: 114,
+                    padding: EdgeInsets.zero,
+                    itemExtent: 82,
                     itemCount: symbolOrder.symbols.length,
                     itemBuilder: (context, index) {
                       final symbol = symbolOrder.symbols[index];

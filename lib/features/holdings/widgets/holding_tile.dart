@@ -6,6 +6,7 @@ import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
 import '../../buy_sell_ticket/views/buy_sell_ticket_screen.dart';
 
+/// Dense, edge-to-edge hairline-divided holding row with allocation micro-bar.
 class HoldingTile extends ConsumerWidget {
   final String symbol;
 
@@ -38,8 +39,8 @@ class HoldingTile extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return RepaintBoundary(
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Material(
+        color: theme.scaffoldBackgroundColor,
         child: InkWell(
           onTap: () {
             Navigator.push(
@@ -50,17 +51,21 @@ class HoldingTile extends ConsumerWidget {
               ),
             );
           },
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: theme.dividerColor, width: 0.5),
+              ),
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Row(
                   children: [
-                    StockBadge(symbol: holding.symbol, isUp: isProfit),
+                    StockBadge(
+                        symbol: holding.symbol, isUp: isProfit, size: 30),
                     const SizedBox(width: 10),
-                    // Symbol & Qty/Avg
                     Expanded(
                       flex: 3,
                       child: Column(
@@ -73,6 +78,7 @@ class HoldingTile extends ConsumerWidget {
                                   holding.symbol,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
+                                    fontSize: 14,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -89,11 +95,11 @@ class HoldingTile extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             'Qty: ${holding.quantity} • Avg: ${holding.averageCost.asCurrency}',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
+                              fontSize: 11,
                               fontFeatures: const [
                                 FontFeature.tabularFigures()
                               ],
@@ -104,8 +110,6 @@ class HoldingTile extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-
-                    // LTP
                     Expanded(
                       flex: 2,
                       child: Column(
@@ -121,6 +125,7 @@ class HoldingTile extends ConsumerWidget {
                                 livePrice.asCurrency,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures()
                                   ],
@@ -137,8 +142,6 @@ class HoldingTile extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-
-                    // Current Value & P&L
                     Expanded(
                       flex: 3,
                       child: Column(
@@ -148,19 +151,20 @@ class HoldingTile extends ConsumerWidget {
                             currentValue.asCurrency,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
                               fontFeatures: const [
                                 FontFeature.tabularFigures()
                               ],
                             ),
                             textAlign: TextAlign.right,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             '${pnl >= 0 ? '+' : ''}${pnl.asCurrency} (${pnlPercent.asPercent}%)',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: color,
                               fontWeight: FontWeight.w600,
-                              fontSize: 11.5,
+                              fontSize: 11,
                               fontFeatures: const [
                                 FontFeature.tabularFigures()
                               ],
@@ -178,8 +182,8 @@ class HoldingTile extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
                     value: (weightPct / 100).clamp(0.0, 1.0),
-                    minHeight: 3,
-                    backgroundColor: theme.dividerColor.withValues(alpha: 0.35),
+                    minHeight: 2.5,
+                    backgroundColor: theme.dividerColor.withValues(alpha: 0.3),
                     valueColor: AlwaysStoppedAnimation<Color>(
                       color.withValues(alpha: 0.75),
                     ),

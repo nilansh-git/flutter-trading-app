@@ -14,6 +14,8 @@ class HoldingsSummaryCard extends ConsumerWidget {
     final summary = ref.watch(holdingsSummaryProvider);
     final realizedPaise = ref.watch(realizedPnlPaiseProvider);
     final wallet = ref.watch(walletProvider);
+    final symbolOrder = ref.watch(sortedHoldingSymbolsProvider);
+    final holdings = ref.watch(holdingsProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -23,8 +25,24 @@ class HoldingsSummaryCard extends ConsumerWidget {
     final realizedColor =
         realizedPaise >= 0 ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
+    // Build multi-color portfolio allocation segments
+    final segments = <(Color, int)>[];
+    for (var i = 0; i < symbolOrder.symbols.length; i++) {
+      final sym = symbolOrder.symbols[i];
+      final h = holdings[sym];
+      if (h == null) continue;
+      final livePrice =
+          ref.watch(stockPriceProvider(sym))?.lastPrice ?? h.lastPrice;
+      final valPaise = MoneyUtils.toPaise(livePrice) * h.quantity;
+      if (valPaise > 0) {
+        final color =
+            AppTheme.allocationPalette[i % AppTheme.allocationPalette.length];
+        segments.add((color, valPaise));
+      }
+    }
+
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
       decoration: BoxDecoration(
         gradient: isDark
             ? AppTheme.cardGradient
@@ -36,14 +54,14 @@ class HoldingsSummaryCard extends ConsumerWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: pnlColor.withValues(alpha: 0.30),
-          width: 1,
+          color: pnlColor.withValues(alpha: 0.28),
+          width: 0.9,
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           children: [
             Row(
@@ -56,7 +74,7 @@ class HoldingsSummaryCard extends ConsumerWidget {
                     children: [
                       Text('Portfolio Current Value',
                           style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
@@ -77,7 +95,7 @@ class HoldingsSummaryCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text('Unrealized P&L', style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
@@ -90,7 +108,7 @@ class HoldingsSummaryCard extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       ChangePillBadge(
                         change: summary.totalPnl,
                         changePercent: summary.totalPnlPercent,
@@ -101,7 +119,26 @@ class HoldingsSummaryCard extends ConsumerWidget {
                 ),
               ],
             ),
-            const Divider(height: 22),
+            if (segments.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 5,
+                  child: Row(
+                    children: segments
+                        .map(
+                          (seg) => Expanded(
+                            flex: seg.$2,
+                            child: Container(color: seg.$1),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              ),
+            ],
+            const Divider(height: 20),
             Row(
               children: [
                 Expanded(
@@ -178,12 +215,11 @@ class HoldingsSortBar extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(
           top: BorderSide(color: theme.dividerColor, width: 0.5),
-          bottom: BorderSide(color: theme.dividerColor, width: 0.5),
         ),
       ),
       child: Row(
@@ -211,7 +247,7 @@ class HoldingsSortBar extends ConsumerWidget {
                         alignment: Alignment.centerRight,
                         child: Text(
                           option.label,
-                          style: const TextStyle(fontSize: 13),
+                          style: const TextStyle(fontSize: 12.5),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

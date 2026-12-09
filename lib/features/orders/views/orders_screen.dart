@@ -171,7 +171,16 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Orders & Wallet'),
+        titleSpacing: 14,
+        title: const Row(
+          children: [
+            AppLogoMark(size: 24),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text('Orders & Wallet', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.restart_alt),
@@ -332,7 +341,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         subtitle: 'Try changing your side filter or search query',
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: EdgeInsets.zero,
                         itemCount: orders.length,
                         itemBuilder: (context, index) {
                           final order = orders[index];
@@ -341,44 +350,75 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                               ? AppTheme.primaryGreen
                               : AppTheme.primaryRed;
 
-                          return Card(
-                            margin: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 4),
-                            child: ListTile(
+                          return Material(
+                            color: theme.scaffoldBackgroundColor,
+                            child: InkWell(
                               onTap: () => _showReceiptSheet(order),
-                              leading: Container(
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
+                                    horizontal: 14, vertical: 11),
                                 decoration: BoxDecoration(
-                                  color: sideColor.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  isBuy ? 'BUY' : 'SELL',
-                                  style: TextStyle(
-                                    color: sideColor,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                        color: theme.dividerColor, width: 0.5),
                                   ),
                                 ),
-                              ),
-                              title: Text(
-                                '${order.symbol} • ${order.quantity} shares',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                '@ ${order.price.asCurrency} • ${_timeFormat.format(order.timestamp)}',
-                                style: const TextStyle(
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              trailing: Text(
-                                order.value.asCurrency,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 9, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            sideColor.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(7),
+                                      ),
+                                      child: Text(
+                                        isBuy ? 'BUY' : 'SELL',
+                                        style: TextStyle(
+                                          color: sideColor,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${order.symbol} • ${order.quantity} shares',
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '@ ${order.price.asCurrency} • ${_timeFormat.format(order.timestamp)}',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures()
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      order.value.asCurrency,
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
+                                        ],
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),

@@ -6,6 +6,7 @@ import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
 import '../../../shared/widgets/sparkline.dart';
 
+/// Dense, edge-to-edge hairline-divided watchlist row.
 class WatchlistTile extends ConsumerWidget {
   final String symbol;
   final VoidCallback? onTap;
@@ -28,22 +29,27 @@ class WatchlistTile extends ConsumerWidget {
     final isUp = stock?.isUp ?? true;
     final priceColor = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
     final companyName = AppConstants.stockNames[symbol] ?? symbol;
+    final theme = Theme.of(context);
 
     return RepaintBoundary(
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Material(
+        color: theme.scaffoldBackgroundColor,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: theme.dividerColor, width: 0.5),
+              ),
+            ),
             child: Row(
               children: [
                 if (dragHandle != null) ...[
                   dragHandle!,
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 4),
                 ],
-                StockBadge(symbol: symbol, isUp: isUp),
+                StockBadge(symbol: symbol, isUp: isUp, size: 30),
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 3,
@@ -53,33 +59,33 @@ class WatchlistTile extends ConsumerWidget {
                     children: [
                       Text(
                         symbol,
-                        style:
-                            Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                ),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          letterSpacing: 0.1,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
-                        companyName,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
-                            ),
+                        'NSE • $companyName',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 if (hasPrice) ...[
                   Sparkline(
                     points: history,
                     color: priceColor,
-                    width: 48,
-                    height: 22,
+                    width: 44,
+                    height: 20,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     flex: 3,
                     child: Column(
@@ -91,24 +97,21 @@ class WatchlistTile extends ConsumerWidget {
                           tickVersion: stock.tickVersion,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
+                                horizontal: 4, vertical: 1),
                             child: Text(
                               stock.lastPrice.asCurrency,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14.5,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures()
-                                    ],
-                                  ),
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
                               textAlign: TextAlign.right,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         ChangePillBadge(
                           change: stock.change,
                           changePercent: stock.changePercent,
@@ -121,20 +124,19 @@ class WatchlistTile extends ConsumerWidget {
                   Expanded(
                     flex: 3,
                     child: ShimmerLoader(
-                      width: 96,
-                      height: 30,
+                      width: 88,
+                      height: 28,
                       borderRadius: BorderRadius.circular(6),
                     ),
                   ),
                 const SizedBox(width: 2),
                 IconButton(
-                  icon: Icon(Icons.close,
-                      size: 18, color: Theme.of(context).hintColor),
+                  icon: Icon(Icons.close, size: 16, color: theme.hintColor),
                   onPressed: onRemove,
                   tooltip: 'Remove',
                   padding: EdgeInsets.zero,
                   constraints:
-                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                      const BoxConstraints(minWidth: 26, minHeight: 26),
                 ),
               ],
             ),
