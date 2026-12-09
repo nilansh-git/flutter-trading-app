@@ -58,10 +58,15 @@ class HoldingsScreen extends ConsumerWidget {
               children: [
                 const HoldingsSummaryCard(),
                 const HoldingsSortBar(),
+                const TradingColumnHeader(
+                  leftLabel: 'SYMBOL / WT',
+                  centerLabel: 'LTP',
+                  rightLabel: 'VALUE / P&L',
+                ),
                 Expanded(
                   child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemExtent: 92,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    itemExtent: 104,
                     itemCount: symbolOrder.symbols.length,
                     itemBuilder: (context, index) {
                       final symbol = symbolOrder.symbols[index];

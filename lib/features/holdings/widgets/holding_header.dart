@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/utils/haptics.dart';
+import '../../../core/utils/money_utils.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
 
@@ -10,70 +12,103 @@ class HoldingsSummaryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(holdingsSummaryProvider);
+    final realizedPaise = ref.watch(realizedPnlPaiseProvider);
+    final wallet = ref.watch(walletProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     final isProfit = summary.totalPnlPaise >= 0;
     final pnlColor = isProfit ? AppTheme.primaryGreen : AppTheme.primaryRed;
+    final realized = MoneyUtils.fromPaise(realizedPaise);
+    final realizedColor =
+        realizedPaise >= 0 ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? AppTheme.cardGradient
+            : LinearGradient(
+                colors: [
+                  theme.cardColor,
+                  AppTheme.primaryGreen.withValues(alpha: 0.05),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: pnlColor.withValues(alpha: 0.30),
+          width: 1,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Column(
           children: [
-            Column(
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Total Invested',
-                    style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 2),
-                Text(
-                  summary.totalInvested.asCurrency,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                ),
-                const SizedBox(height: 10),
-                Text('Current Value',
-                    style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 2),
-                Text(
-                  summary.totalCurrentValue.asCurrency,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Portfolio Current Value',
+                        style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      summary.totalCurrentValue.asCurrency,
+                      style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('Total P&L', style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 4),
-                Text(
-                  '${summary.totalPnl >= 0 ? '+' : ''}${summary.totalPnl.asCurrency}',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('Unrealized P&L', style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${summary.totalPnl >= 0 ? '+' : ''}${summary.totalPnl.asCurrency}',
+                      style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: pnlColor,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    ChangePillBadge(
+                      change: summary.totalPnl,
+                      changePercent: summary.totalPnlPercent,
+                      compact: true,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: pnlColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
+              ],
+            ),
+            const Divider(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: _MetricTile(
+                    label: 'Invested',
+                    value: summary.totalInvested.asCurrency,
                   ),
-                  child: Text(
-                    '${summary.totalPnlPercent.asPercent}%',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: pnlColor,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                ),
+                Expanded(
+                  child: _MetricTile(
+                    label: 'Realized P&L',
+                    value: '${realized >= 0 ? '+' : ''}${realized.asCurrency}',
+                    valueColor: realizedColor,
+                  ),
+                ),
+                Expanded(
+                  child: _MetricTile(
+                    label: 'Available Cash',
+                    value: wallet.balance.asCurrency,
+                    alignEnd: true,
                   ),
                 ),
               ],
@@ -81,6 +116,42 @@ class HoldingsSummaryCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool alignEnd;
+
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.alignEnd = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment:
+          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.labelSmall),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: valueColor ?? theme.colorScheme.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 }
@@ -94,7 +165,7 @@ class HoldingsSortBar extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(
@@ -106,10 +177,9 @@ class HoldingsSortBar extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'Sort by',
-            style: TextStyle(
-              color: theme.textTheme.bodyMedium?.color,
-              fontWeight: FontWeight.w500,
+            'Sort portfolio by',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
             ),
           ),
           DropdownButton<HoldingsSortOption>(
@@ -120,12 +190,14 @@ class HoldingsSortBar extends ConsumerWidget {
                 .map(
                   (option) => DropdownMenuItem(
                     value: option,
-                    child: Text(option.label),
+                    child:
+                        Text(option.label, style: const TextStyle(fontSize: 13)),
                   ),
                 )
                 .toList(),
             onChanged: (value) {
               if (value != null) {
+                AppHaptics.selection();
                 ref.read(holdingsSortProvider.notifier).state = value;
               }
             },

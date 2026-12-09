@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/models/order.dart';
 import '../../../core/providers/app_providers.dart';
@@ -30,7 +32,11 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedSymbol = widget.initialSymbol ?? AppConstants.stockSymbols.first;
+    final initial = widget.initialSymbol;
+    _selectedSymbol =
+        (initial != null && AppConstants.validSymbolSet.contains(initial))
+            ? initial
+            : AppConstants.stockSymbols.first;
   }
 
   @override
@@ -89,6 +95,20 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
     return null;
   }
 
+  void _setQuantityValue(int qty) {
+    final clamped = qty.clamp(1, AppConstants.maxOrderQuantity);
+    _quantityController.text = clamped.toString();
+    _quantityController.selection =
+        TextSelection.collapsed(offset: _quantityController.text.length);
+    AppHaptics.selection();
+    setState(() => _errorMessage = null);
+  }
+
+  void _addQuantityDelta(int delta) {
+    final current = _parseWholeQuantity(_quantityController.text) ?? 0;
+    _setQuantityValue(math.max(0, current) + delta);
+  }
+
   Future<void> _submitOrder() async {
     if (_isSubmitting) return;
     setState(() => _errorMessage = null);
@@ -110,61 +130,11 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final order = await ref.read(orderExecutionMutexProvider).synchronized(
-        () async {
-          // Read directly from MarketDataFeed for exact latest tick at submit.
-          final stock =
-              ref.read(marketDataFeedProvider).getPrice(_selectedSymbol) ??
-                  ref.read(stockPriceProvider(_selectedSymbol));
-          if (stock == null) {
-            throw StateError('Stock not found in market data');
-          }
-
-          final price = stock.lastPrice;
-          final value = MoneyUtils.multiply(price, quantity);
-
-          if (_side == OrderSide.buy) {
-            final wallet = ref.read(walletProvider);
-            if (!wallet.hasSufficientBalance(value)) {
-              throw StateError(
-                  'Insufficient wallet balance. Need ${value.asCurrency}, available ${wallet.balance.asCurrency}');
-            }
-            final success =
-                await ref.read(walletProvider.notifier).deduct(value);
-            if (!success) {
-              throw StateError('Insufficient wallet balance');
-            }
-            await ref
-                .read(holdingsProvider.notifier)
-                .buy(_selectedSymbol, quantity, price);
-          } else {
-            final holding = ref.read(holdingBySymbolProvider(_selectedSymbol));
-            if (holding == null || holding.quantity <= 0) {
-              throw StateError(
-                  'You have no holdings in $_selectedSymbol to sell');
-            }
-            if (quantity > holding.quantity) {
-              throw StateError(
-                  'You only hold ${holding.quantity} shares of $_selectedSymbol');
-            }
-            await ref
-                .read(holdingsProvider.notifier)
-                .sell(_selectedSymbol, quantity);
-            await ref.read(walletProvider.notifier).add(value);
-          }
-
-          final createdOrder = Order(
+      final order = await ref.read(tradeExecutorProvider).submitOrder(
             symbol: _selectedSymbol,
             side: _side,
             quantity: quantity,
-            price: price,
-            value: value,
           );
-
-          await ref.read(orderHistoryProvider.notifier).addOrder(createdOrder);
-          return createdOrder;
-        },
-      );
 
       AppHaptics.medium();
 
@@ -175,7 +145,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
           builder: (context) => OrderConfirmationScreen(order: order),
         ),
       );
-    } on StateError catch (e) {
+    } on TradeExecutionException catch (e) {
       _setError(e.message);
     } catch (e) {
       _setError('Order failed: $e');
@@ -197,15 +167,62 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
     final history = ref.watch(stockHistoryProvider(_selectedSymbol));
     final wallet = ref.watch(walletProvider);
     final holding = ref.watch(holdingBySymbolProvider(_selectedSymbol));
+    final theme = Theme.of(context);
 
     final parsedQty = _parseWholeQuantity(_quantityController.text);
-    final double? projectedValue =
+    final int? projectedValuePaise =
         (stock != null && parsedQty != null && parsedQty > 0)
-            ? MoneyUtils.multiply(stock.lastPrice, parsedQty)
+            ? MoneyUtils.toPaise(stock.lastPrice) * parsedQty
             : null;
+    final double? projectedValue = projectedValuePaise != null
+        ? MoneyUtils.fromPaise(projectedValuePaise)
+        : null;
 
     final isBuy = _side == OrderSide.buy;
     final accentColor = isBuy ? AppTheme.primaryGreen : AppTheme.primaryRed;
+
+    // Max affordable (Buy) or held (Sell)
+    final pricePaise = stock != null ? MoneyUtils.toPaise(stock.lastPrice) : 0;
+    final maxShares = isBuy
+        ? (pricePaise > 0
+            ? (wallet.balancePaise ~/ pricePaise)
+                .clamp(0, AppConstants.maxOrderQuantity)
+            : 0)
+        : (holding?.quantity ?? 0);
+
+    // Balance after order
+    final int? balanceAfterPaise = projectedValuePaise != null
+        ? (isBuy
+            ? wallet.balancePaise - projectedValuePaise
+            : wallet.balancePaise + projectedValuePaise)
+        : null;
+
+    // Post-trade holding quantity and projected average cost (on Buy)
+    final currentHeld = holding?.quantity ?? 0;
+    final int postTradeQty = (parsedQty != null && parsedQty > 0)
+        ? (isBuy ? currentHeld + parsedQty : math.max(0, currentHeld - parsedQty))
+        : currentHeld;
+
+    double? projectedAvgCost;
+    if (isBuy &&
+        stock != null &&
+        parsedQty != null &&
+        parsedQty > 0 &&
+        postTradeQty > 0) {
+      final totalPaise =
+          (holding?.totalInvestedPaise ?? 0) + (pricePaise * parsedQty);
+      projectedAvgCost = MoneyUtils.fromPaise((totalPaise / postTradeQty).round());
+    }
+
+    // Simulated Bid/Ask spread around LTP
+    final bidPrice = stock != null
+        ? MoneyUtils.fromPaise(math.max(100, pricePaise - 25))
+        : null;
+    final askPrice =
+        stock != null ? MoneyUtils.fromPaise(pricePaise + 25) : null;
+
+    final companyName = AppConstants.stockNames[_selectedSymbol] ?? '';
+    final sector = AppConstants.stockSectors[_selectedSymbol] ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -226,12 +243,17 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                   labelText: 'Stock Symbol',
                   prefixIcon: Icon(Icons.candlestick_chart),
                 ),
-                dropdownColor: Theme.of(context).colorScheme.surface,
+                dropdownColor: theme.colorScheme.surface,
                 items: AppConstants.stockSymbols
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .map((s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(
+                              '$s — ${AppConstants.stockNames[s] ?? s}'),
+                        ))
                     .toList(),
                 onChanged: (value) {
                   if (value != null) {
+                    AppHaptics.selection();
                     setState(() {
                       _selectedSymbol = value;
                       _errorMessage = null;
@@ -239,78 +261,127 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                   }
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // Live price card
+              // Live Quote Hero Card
               Card(
                 margin: EdgeInsets.zero,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Row(
                         children: [
-                          Text(
-                            'Live LTP',
-                            style: Theme.of(context).textTheme.bodyMedium,
+                          StockBadge(
+                            symbol: _selectedSymbol,
+                            isUp: stock?.isUp ?? true,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  companyName,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  sector,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
                           if (stock != null)
-                            PriceFlash(
-                              tickDirection: stock.tickDirection,
-                              tickVersion: stock.tickVersion,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 2),
-                                child: Text(
-                                  stock.lastPrice.asCurrency,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(
+                            Sparkline(
+                              points: history,
+                              color: stock.isUp
+                                  ? AppTheme.primaryGreen
+                                  : AppTheme.primaryRed,
+                              width: 84,
+                              height: 34,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Live LTP',
+                                  style: theme.textTheme.labelSmall),
+                              const SizedBox(height: 2),
+                              if (stock != null)
+                                PriceFlash(
+                                  tickDirection: stock.tickDirection,
+                                  tickVersion: stock.tickVersion,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 4, vertical: 2),
+                                    child: Text(
+                                      stock.lastPrice.asCurrency,
+                                      style: theme.textTheme.headlineSmall
+                                          ?.copyWith(
                                         fontWeight: FontWeight.w700,
                                         fontFeatures: const [
                                           FontFeature.tabularFigures()
                                         ],
                                       ),
-                                ),
-                              ),
-                            )
-                          else
-                            const Text('—'),
+                                    ),
+                                  ),
+                                )
+                              else
+                                const Text('—'),
+                            ],
+                          ),
+                          if (stock != null)
+                            ChangePillBadge(
+                              change: stock.change,
+                              changePercent: stock.changePercent,
+                            ),
                         ],
                       ),
                       if (stock != null) ...[
-                        Sparkline(
-                          points: history,
+                        const SizedBox(height: 12),
+                        RangeBar(
+                          low: stock.dayLow,
+                          high: stock.dayHigh,
+                          current: stock.lastPrice,
                           color: stock.isUp
                               ? AppTheme.primaryGreen
                               : AppTheme.primaryRed,
-                          width: 72,
-                          height: 30,
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Day Change',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${stock.change >= 0 ? '+' : ''}${stock.change.toStringAsFixed(2)} (${stock.changePercent.asPercent}%)',
-                              style: TextStyle(
-                                color: stock.isUp
-                                    ? AppTheme.primaryGreen
-                                    : AppTheme.primaryRed,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
-                                ],
+                            Text('L: ${stock.dayLow.asCurrency}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                )),
+                            if (bidPrice != null && askPrice != null)
+                              Text(
+                                'Bid ${bidPrice.asCurrency} • Ask ${askPrice.asCurrency}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
                               ),
-                            ),
+                            Text('H: ${stock.dayHigh.asCurrency}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                )),
                           ],
                         ),
                       ],
@@ -318,7 +389,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // Side selection
               Row(
@@ -354,7 +425,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // Quantity input
               TextFormField(
@@ -366,13 +437,9 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                 decoration: InputDecoration(
                   labelText: 'Quantity (whole shares)',
                   hintText: 'Enter positive whole number',
-                  suffixIcon: !isBuy && holding != null && holding.quantity > 0
+                  suffixIcon: maxShares > 0
                       ? TextButton(
-                          onPressed: () {
-                            _quantityController.text =
-                                holding.quantity.toString();
-                            setState(() => _errorMessage = null);
-                          },
+                          onPressed: () => _setQuantityValue(maxShares),
                           child: const Text('MAX'),
                         )
                       : null,
@@ -380,9 +447,47 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                 validator: _validateQuantity,
                 onChanged: (_) => setState(() => _errorMessage = null),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
-              // Summary details card
+              // Quick quantity chips
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    label: const Text('+1'),
+                    onPressed: () => _addQuantityDelta(1),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ActionChip(
+                    label: const Text('+5'),
+                    onPressed: () => _addQuantityDelta(5),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  ActionChip(
+                    label: const Text('+10'),
+                    onPressed: () => _addQuantityDelta(10),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  if (maxShares >= 4)
+                    ActionChip(
+                      label: const Text('25%'),
+                      onPressed: () =>
+                          _setQuantityValue((maxShares * 0.25).floor()),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  if (maxShares >= 2)
+                    ActionChip(
+                      label: const Text('50%'),
+                      onPressed: () =>
+                          _setQuantityValue((maxShares * 0.50).floor()),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Live Impact Preview Card
               Card(
                 margin: EdgeInsets.zero,
                 child: Padding(
@@ -394,21 +499,40 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                         value: projectedValue?.asCurrency ?? '₹0.00',
                         bold: true,
                       ),
-                      const Divider(height: 20),
+                      const Divider(height: 18),
                       _SummaryRow(
                         label: 'Available Balance',
                         value: wallet.balance.asCurrency,
                       ),
+                      if (balanceAfterPaise != null) ...[
+                        const SizedBox(height: 8),
+                        _SummaryRow(
+                          label: 'Balance After Order',
+                          value: MoneyUtils.fromPaise(balanceAfterPaise)
+                              .asCurrency,
+                          valueColor: balanceAfterPaise < 0
+                              ? AppTheme.primaryRed
+                              : (isBuy ? null : AppTheme.primaryGreen),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       _SummaryRow(
                         label: 'Held Quantity ($_selectedSymbol)',
-                        value: '${holding?.quantity ?? 0} shares',
+                        value: '$currentHeld shares'
+                            '${postTradeQty != currentHeld ? ' → $postTradeQty' : ''}',
                       ),
+                      if (projectedAvgCost != null) ...[
+                        const SizedBox(height: 8),
+                        _SummaryRow(
+                          label: 'Projected Avg Cost',
+                          value: projectedAvgCost.asCurrency,
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
               if (_errorMessage != null) ...[
                 Container(
@@ -435,22 +559,26 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
               ],
-
-              ElevatedButton(
-                onPressed: _isSubmitting ? null : _submitOrder,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accentColor,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: Text(
-                  _isSubmitting
-                      ? 'Executing Order...'
-                      : (isBuy ? 'Place Buy Order' : 'Place Sell Order'),
-                ),
-              ),
             ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: ElevatedButton(
+            onPressed: _isSubmitting ? null : _submitOrder,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: accentColor,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+            child: Text(
+              _isSubmitting
+                  ? 'Executing Order...'
+                  : (isBuy ? 'Place Buy Order' : 'Place Sell Order'),
+            ),
           ),
         ),
       ),
@@ -505,11 +633,13 @@ class _SummaryRow extends StatelessWidget {
   final String label;
   final String value;
   final bool bold;
+  final Color? valueColor;
 
   const _SummaryRow({
     required this.label,
     required this.value,
     this.bold = false,
+    this.valueColor,
   });
 
   @override
@@ -523,8 +653,10 @@ class _SummaryRow extends StatelessWidget {
         ),
         Text(
           value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                fontSize: bold ? 16 : 14,
+                color: valueColor,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
         ),
@@ -533,20 +665,24 @@ class _SummaryRow extends StatelessWidget {
   }
 }
 
-class OrderConfirmationScreen extends StatelessWidget {
+class OrderConfirmationScreen extends ConsumerWidget {
   final Order order;
 
   const OrderConfirmationScreen({super.key, required this.order});
 
+  static final DateFormat _timeFormat = DateFormat('dd MMM yyyy, HH:mm:ss');
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isBuy = order.side == OrderSide.buy;
     final color = isBuy ? AppTheme.primaryGreen : AppTheme.primaryRed;
+    final wallet = ref.watch(walletProvider);
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Order Confirmation')),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -563,48 +699,58 @@ class OrderConfirmationScreen extends StatelessWidget {
                   color: color,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Text(
                 'Order Executed',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${isBuy ? 'BUY' : 'SELL'} ${order.quantity} ${order.symbol}',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
-                'Executed at ${order.price.asCurrency} per share',
-                style: Theme.of(context).textTheme.bodyLarge,
+                '${isBuy ? 'BUY' : 'SELL'} ${order.quantity} ${order.symbol}',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Card(
                 margin: EdgeInsets.zero,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
                     children: [
-                      const Text('Total Order Value'),
-                      Text(
-                        order.value.asCurrency,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
+                      _SummaryRow(
+                        label: 'Execution Price',
+                        value: order.price.asCurrency,
+                      ),
+                      const SizedBox(height: 10),
+                      _SummaryRow(
+                        label: 'Total Order Value',
+                        value: order.value.asCurrency,
+                        bold: true,
+                      ),
+                      const Divider(height: 20),
+                      _SummaryRow(
+                        label: 'Remaining Cash',
+                        value: wallet.balance.asCurrency,
+                      ),
+                      const SizedBox(height: 10),
+                      _SummaryRow(
+                        label: 'Executed At',
+                        value: _timeFormat.format(order.timestamp),
+                      ),
+                      const SizedBox(height: 10),
+                      _SummaryRow(
+                        label: 'Order ID',
+                        value: order.id.substring(0, 8).toUpperCase(),
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(

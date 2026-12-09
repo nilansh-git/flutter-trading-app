@@ -376,11 +376,14 @@ class HoldingsNotifier extends StateNotifier<Map<String, Holding>> {
   }
 
   /// Sells stock - reduces quantity or removes holding if zero.
-  Future<void> sell(String symbol, int quantity) async {
+  /// Returns the exact cost basis (in paise) of the sold shares.
+  Future<int> sell(String symbol, int quantity) async {
     final existing = state[symbol];
-    if (existing == null) return;
+    if (existing == null) return 0;
 
     final newHolding = existing.removeQuantity(quantity);
+    final soldCostBasisPaise =
+        existing.totalInvestedPaise - newHolding.totalInvestedPaise;
     if (newHolding.isEmpty) {
       final newState = {...state};
       newState.remove(symbol);
@@ -389,10 +392,133 @@ class HoldingsNotifier extends StateNotifier<Map<String, Holding>> {
       state = {...state, symbol: newHolding};
     }
     await _saveHoldings();
+    return soldCostBasisPaise;
+  }
+
+  Future<void> clear() async {
+    state = const {};
+    await _saveHoldings();
   }
 
   Holding? getHolding(String symbol) => state[symbol];
 }
+
+// ========== Realized P&L & Trade Executor ==========
+
+class RealizedPnlNotifier extends StateNotifier<int> {
+  final StorageService _storage;
+
+  RealizedPnlNotifier(this._storage)
+      : super(_storage.loadRealizedPnlPaiseSync());
+
+  Future<void> addPaise(int deltaPaise) async {
+    state = state + deltaPaise;
+    await _storage.saveRealizedPnlPaise(state);
+  }
+
+  Future<void> reset() async {
+    state = 0;
+    await _storage.saveRealizedPnlPaise(0);
+  }
+}
+
+final realizedPnlPaiseProvider =
+    StateNotifierProvider<RealizedPnlNotifier, int>((ref) {
+  final storage = ref.watch(storageServiceProvider);
+  return RealizedPnlNotifier(storage);
+});
+
+class TradeExecutionException implements Exception {
+  final String message;
+  const TradeExecutionException(this.message);
+  @override
+  String toString() => message;
+}
+
+class TradeExecutor {
+  final Ref _ref;
+  TradeExecutor(this._ref);
+
+  /// Executes a market order atomically at the latest feed LTP, updating
+  /// wallet, holdings, realized P&L, and order history.
+  Future<Order> submitOrder({
+    required String symbol,
+    required OrderSide side,
+    required int quantity,
+  }) async {
+    if (quantity <= 0 || quantity > AppConstants.maxOrderQuantity) {
+      throw const TradeExecutionException(
+          'Quantity must be between 1 and ${AppConstants.maxOrderQuantity}');
+    }
+
+    return _ref.read(orderExecutionMutexProvider).synchronized(() async {
+      final stock = _ref.read(marketDataFeedProvider).getPrice(symbol) ??
+          _ref.read(stockPriceProvider(symbol));
+      if (stock == null) {
+        throw TradeExecutionException('$symbol not found in market data');
+      }
+
+      final price = stock.lastPrice;
+      final value = MoneyUtils.multiply(price, quantity);
+
+      if (side == OrderSide.buy) {
+        final wallet = _ref.read(walletProvider);
+        if (!wallet.hasSufficientBalance(value)) {
+          throw TradeExecutionException(
+              'Insufficient balance at live quote ₹${price.toStringAsFixed(2)}. Need ₹${value.toStringAsFixed(2)}, available ₹${wallet.balance.toStringAsFixed(2)}');
+        }
+        final ok = await _ref.read(walletProvider.notifier).deduct(value);
+        if (!ok) {
+          throw const TradeExecutionException('Insufficient wallet balance');
+        }
+        await _ref
+            .read(holdingsProvider.notifier)
+            .buy(symbol, quantity, price);
+      } else {
+        final holding = _ref.read(holdingBySymbolProvider(symbol));
+        if (holding == null || holding.quantity <= 0) {
+          throw TradeExecutionException(
+              'You have no holdings in $symbol to sell');
+        }
+        if (quantity > holding.quantity) {
+          throw TradeExecutionException(
+              'You only hold ${holding.quantity} shares of $symbol');
+        }
+        final soldCostPaise =
+            await _ref.read(holdingsProvider.notifier).sell(symbol, quantity);
+        final proceedsPaise = MoneyUtils.toPaise(value);
+        await _ref.read(walletProvider.notifier).add(value);
+        await _ref
+            .read(realizedPnlPaiseProvider.notifier)
+            .addPaise(proceedsPaise - soldCostPaise);
+      }
+
+      final order = Order(
+        symbol: symbol,
+        side: side,
+        quantity: quantity,
+        price: price,
+        value: value,
+      );
+      await _ref.read(orderHistoryProvider.notifier).addOrder(order);
+      return order;
+    });
+  }
+
+  /// Resets wallet, holdings, order history, and realized P&L to initial demo state.
+  Future<void> resetDemoAccount() async {
+    await _ref.read(orderExecutionMutexProvider).synchronized(() async {
+      await _ref.read(walletProvider.notifier).reset();
+      await _ref.read(holdingsProvider.notifier).clear();
+      await _ref.read(orderHistoryProvider.notifier).clear();
+      await _ref.read(realizedPnlPaiseProvider.notifier).reset();
+    });
+  }
+}
+
+final tradeExecutorProvider = Provider<TradeExecutor>((ref) {
+  return TradeExecutor(ref);
+});
 
 final holdingsProvider =
     StateNotifierProvider<HoldingsNotifier, Map<String, Holding>>((ref) {
@@ -664,6 +790,41 @@ final filteredMarketSymbolsProvider = Provider<SymbolOrder>((ref) {
   });
 
   return SymbolOrder(symbols);
+});
+
+// ========== Order History Filter & Search ==========
+
+enum OrderFilter {
+  all('All'),
+  buy('Buy'),
+  sell('Sell');
+
+  final String label;
+  const OrderFilter(this.label);
+}
+
+final orderFilterProvider = StateProvider<OrderFilter>((ref) {
+  return OrderFilter.all;
+});
+
+final orderSearchQueryProvider = StateProvider<String>((ref) => '');
+
+final filteredOrdersProvider = Provider<List<Order>>((ref) {
+  final orders = ref.watch(orderHistoryProvider);
+  final filter = ref.watch(orderFilterProvider);
+  final query = ref.watch(orderSearchQueryProvider).trim().toLowerCase();
+
+  return orders.where((o) {
+    if (filter == OrderFilter.buy && o.side != OrderSide.buy) return false;
+    if (filter == OrderFilter.sell && o.side != OrderSide.sell) return false;
+    if (query.isNotEmpty) {
+      final name = (AppConstants.stockNames[o.symbol] ?? '').toLowerCase();
+      return o.symbol.toLowerCase().contains(query) ||
+          name.contains(query) ||
+          o.id.toLowerCase().contains(query);
+    }
+    return true;
+  }).toList();
 });
 
 // ========== Tick Interval & Theme Settings ==========
