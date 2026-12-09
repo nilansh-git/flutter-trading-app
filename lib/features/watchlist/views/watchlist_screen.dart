@@ -66,11 +66,11 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
             PopupMenuButton<String>(
               tooltip: 'Watchlist options',
               offset: const Offset(0, 44),
-              elevation: 8,
+              elevation: 6,
               color: theme.cardColor,
               surfaceTintColor: Colors.transparent,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 side: BorderSide(color: theme.dividerColor, width: 0.8),
               ),
               icon: const Icon(Icons.more_vert),
@@ -81,34 +81,26 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                   context,
                   value: 'manage',
                   icon: Icons.reorder_rounded,
-                  color: theme.colorScheme.primary,
                   title: 'Manage & Reorder',
-                  subtitle: 'Organize all watchlists',
                 ),
                 _buildMenuOption(
                   context,
                   value: 'rename',
                   icon: Icons.edit_outlined,
-                  color: AppTheme.accentBlue,
                   title: 'Rename',
-                  subtitle: 'Change watchlist name',
                 ),
                 _buildMenuOption(
                   context,
                   value: 'duplicate',
                   icon: Icons.copy_rounded,
-                  color: AppTheme.accentOrange,
                   title: 'Duplicate',
-                  subtitle: 'Clone stocks to a new list',
                 ),
-                const PopupMenuDivider(height: 8),
+                const PopupMenuDivider(height: 6),
                 _buildMenuOption(
                   context,
                   value: 'delete',
                   icon: Icons.delete_outline_rounded,
-                  color: AppTheme.primaryRed,
                   title: 'Delete',
-                  subtitle: 'Remove this watchlist',
                   isDestructive: true,
                 ),
               ],
@@ -177,7 +169,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 40,
+                  height: 42,
                   child: TextField(
                     controller: _searchController,
                     style: const TextStyle(fontSize: 13.5),
@@ -187,11 +179,11 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                       prefixIcon: const Icon(Icons.search, size: 18),
                       prefixIconConstraints: const BoxConstraints(
                         minWidth: 38,
-                        maxHeight: 40,
+                        maxHeight: 42,
                       ),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 0),
+                          horizontal: 12, vertical: 10),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 17),
@@ -204,7 +196,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                           : null,
                       suffixIconConstraints: const BoxConstraints(
                         minWidth: 36,
-                        maxHeight: 40,
+                        maxHeight: 42,
                       ),
                     ),
                     onChanged: (v) => setState(() => _searchQuery = v),
@@ -213,7 +205,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
               ),
               const SizedBox(width: 8),
               SizedBox(
-                height: 40,
+                height: 42,
                 child: FilledButton.tonalIcon(
                   onPressed: () => _showAddStockDialog(watchlist.id),
                   icon: const Icon(Icons.add, size: 17),
@@ -511,47 +503,34 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
     BuildContext context, {
     required String value,
     required IconData icon,
-    required Color color,
     required String title,
-    required String subtitle,
     bool isDestructive = false,
   }) {
     final theme = Theme.of(context);
+    final color = isDestructive
+        ? AppTheme.primaryRed
+        : theme.textTheme.bodyLarge?.color;
+
     return PopupMenuItem<String>(
       value: value,
-      height: 52,
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 17, color: color),
+          Icon(
+            icon,
+            size: 18,
+            color: isDestructive
+                ? AppTheme.primaryRed
+                : theme.hintColor.withValues(alpha: 0.9),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDestructive
-                        ? AppTheme.primaryRed
-                        : theme.textTheme.titleSmall?.color,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-                ),
-              ],
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: color,
             ),
           ),
         ],

@@ -101,7 +101,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                 ? Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                     child: SizedBox(
-                      height: 40,
+                      height: 42,
                       child: TextField(
                         controller: _searchController,
                         autofocus: true,
@@ -112,11 +112,11 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                           prefixIcon: const Icon(Icons.search, size: 18),
                           prefixIconConstraints: const BoxConstraints(
                             minWidth: 38,
-                            maxHeight: 40,
+                            maxHeight: 42,
                           ),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 0),
+                              horizontal: 12, vertical: 10),
                           suffixIcon: searchQuery.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear, size: 17),
@@ -132,7 +132,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                               : null,
                           suffixIconConstraints: const BoxConstraints(
                             minWidth: 36,
-                            maxHeight: 40,
+                            maxHeight: 42,
                           ),
                         ),
                         onChanged: (v) {
@@ -144,59 +144,70 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                   )
                 : const SizedBox.shrink(),
           ),
-          // Single compact Market Control Strip: Filters + Breadth + Sort
+          // Market Control Strip: Filters + Breadth + Sort
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             color: theme.scaffoldBackgroundColor,
             child: Row(
               children: [
-                // Compact Segmented Filter Pills
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: theme.dividerColor, width: 0.6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: MarketFilter.values.map((filter) {
-                      final selected = currentFilter == filter;
-                      return InkWell(
-                        onTap: () {
-                          AppHaptics.selection();
-                          ref.read(marketFilterProvider.notifier).state =
-                              filter;
-                        },
-                        borderRadius: BorderRadius.circular(6),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? theme.colorScheme.primary
-                                    .withValues(alpha: 0.16)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            filter.label,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight:
-                                  selected ? FontWeight.w700 : FontWeight.w500,
-                              color: selected
-                                  ? theme.colorScheme.primary
-                                  : theme.textTheme.bodyMedium?.color,
-                            ),
-                          ),
+                // Segmented Filter Pills
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: theme.cardColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border:
+                              Border.all(color: theme.dividerColor, width: 0.7),
                         ),
-                      );
-                    }).toList(),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: MarketFilter.values.map((filter) {
+                            final selected = currentFilter == filter;
+                            return InkWell(
+                              onTap: () {
+                                AppHaptics.selection();
+                                ref.read(marketFilterProvider.notifier).state =
+                                    filter;
+                              },
+                              borderRadius: BorderRadius.circular(7),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 11, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? theme.colorScheme.primary
+                                          .withValues(alpha: 0.16)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Text(
+                                  filter.label,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: selected
+                                        ? theme.colorScheme.primary
+                                        : theme.textTheme.bodyMedium?.color,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 6),
                 const _CompactBreadthPill(),
                 const SizedBox(width: 6),
                 PopupMenuButton<MarketSort>(
@@ -237,14 +248,14 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                       .toList(),
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                     decoration: BoxDecoration(
                       color: theme.cardColor,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       border:
-                          Border.all(color: theme.dividerColor, width: 0.6),
+                          Border.all(color: theme.dividerColor, width: 0.7),
                     ),
-                    child: Icon(Icons.sort, size: 16, color: theme.hintColor),
+                    child: Icon(Icons.sort, size: 18, color: theme.hintColor),
                   ),
                 ),
               ],
@@ -304,11 +315,11 @@ class _CompactBreadthPill extends ConsumerWidget {
     final dec = pulse.decliners;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.dividerColor, width: 0.6),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.dividerColor, width: 0.7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -318,7 +329,7 @@ class _CompactBreadthPill extends ConsumerWidget {
             style: const TextStyle(
               color: AppTheme.primaryGreen,
               fontWeight: FontWeight.w700,
-              fontSize: 11,
+              fontSize: 12,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
@@ -328,7 +339,7 @@ class _CompactBreadthPill extends ConsumerWidget {
             style: const TextStyle(
               color: AppTheme.primaryRed,
               fontWeight: FontWeight.w700,
-              fontSize: 11,
+              fontSize: 12,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),

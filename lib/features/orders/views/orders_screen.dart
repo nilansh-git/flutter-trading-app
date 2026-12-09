@@ -268,7 +268,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
               child: SizedBox(
-                height: 40,
+                height: 42,
                 child: TextField(
                   controller: _searchController,
                   style: const TextStyle(fontSize: 13.5),
@@ -278,11 +278,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                     prefixIcon: const Icon(Icons.search, size: 18),
                     prefixIconConstraints: const BoxConstraints(
                       minWidth: 38,
-                      maxHeight: 40,
+                      maxHeight: 42,
                     ),
                     isDense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     suffixIcon: searchQuery.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 17),
@@ -297,7 +297,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         : null,
                     suffixIconConstraints: const BoxConstraints(
                       minWidth: 36,
-                      maxHeight: 40,
+                      maxHeight: 42,
                     ),
                   ),
                   onChanged: (v) {
@@ -344,7 +344,17 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.add),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 10),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      icon: const Icon(Icons.add, size: 18),
                       label: const Text('Place Order'),
                     ),
                   )

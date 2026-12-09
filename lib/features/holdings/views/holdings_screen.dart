@@ -59,7 +59,17 @@ class HoldingsScreen extends ConsumerWidget {
                     ),
                   );
                 },
-                icon: const Icon(Icons.add),
+                style: ElevatedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                icon: const Icon(Icons.add, size: 18),
                 label: const Text('Buy Stock'),
               ),
             )
