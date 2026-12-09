@@ -207,37 +207,43 @@ class _MarketPulseBanner extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Text(
-                    'Market Breadth',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Market Breadth',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '$adv Up',
-                    style: const TextStyle(
-                      color: AppTheme.primaryGreen,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                    const SizedBox(width: 8),
+                    Text(
+                      '$adv Up',
+                      style: const TextStyle(
+                        color: AppTheme.primaryGreen,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  Text(
-                    ' • ',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  Text(
-                    '$dec Down',
-                    style: const TextStyle(
-                      color: AppTheme.primaryRed,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                    Text(
+                      ' • ',
+                      style: theme.textTheme.bodySmall,
                     ),
-                  ),
-                ],
+                    Text(
+                      '$dec Down',
+                      style: const TextStyle(
+                        color: AppTheme.primaryRed,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 'Avg ${avg.asPercent}%',
                 style: TextStyle(
@@ -356,12 +362,16 @@ class _StressTelemetryPanelState extends ConsumerState<_StressTelemetryPanel> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Mock Feed & Stress Telemetry',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  'Mock Feed & Stress Telemetry',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
               TextButton.icon(
                 onPressed: () {
                   setState(() {
@@ -463,14 +473,17 @@ class _TelemetryChip extends StatelessWidget {
           children: [
             Text(label, style: theme.textTheme.labelSmall),
             const SizedBox(height: 2),
-            Text(
-              value,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: highlight ? AppTheme.accentOrange : null,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: highlight ? AppTheme.accentOrange : null,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),

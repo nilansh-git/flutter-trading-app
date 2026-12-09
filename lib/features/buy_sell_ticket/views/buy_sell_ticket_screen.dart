@@ -239,6 +239,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
               // Stock selector
               DropdownButtonFormField<String>(
                 initialValue: _selectedSymbol,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Stock Symbol',
                   prefixIcon: Icon(Icons.candlestick_chart),
@@ -248,7 +249,9 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                     .map((s) => DropdownMenuItem(
                           value: s,
                           child: Text(
-                              '$s — ${AppConstants.stockNames[s] ?? s}'),
+                            '$s — ${AppConstants.stockNames[s] ?? s}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ))
                     .toList(),
                 onChanged: (value) {
@@ -311,40 +314,46 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Live LTP',
-                                  style: theme.textTheme.labelSmall),
-                              const SizedBox(height: 2),
-                              if (stock != null)
-                                PriceFlash(
-                                  tickDirection: stock.tickDirection,
-                                  tickVersion: stock.tickVersion,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 4, vertical: 2),
-                                    child: Text(
-                                      stock.lastPrice.asCurrency,
-                                      style: theme.textTheme.headlineSmall
-                                          ?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures()
-                                        ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Live LTP',
+                                    style: theme.textTheme.labelSmall),
+                                const SizedBox(height: 2),
+                                if (stock != null)
+                                  PriceFlash(
+                                    tickDirection: stock.tickDirection,
+                                    tickVersion: stock.tickVersion,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 2),
+                                      child: Text(
+                                        stock.lastPrice.asCurrency,
+                                        style: theme.textTheme.headlineSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures()
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                )
-                              else
-                                const Text('—'),
-                            ],
-                          ),
-                          if (stock != null)
-                            ChangePillBadge(
-                              change: stock.change,
-                              changePercent: stock.changePercent,
+                                  )
+                                else
+                                  const Text('—'),
+                              ],
                             ),
+                          ),
+                          if (stock != null) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: ChangePillBadge(
+                                change: stock.change,
+                                changePercent: stock.changePercent,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       if (stock != null) ...[
@@ -367,15 +376,6 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                                     FontFeature.tabularFigures()
                                   ],
                                 )),
-                            if (bidPrice != null && askPrice != null)
-                              Text(
-                                'Bid ${bidPrice.asCurrency} • Ask ${askPrice.asCurrency}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
-                                ),
-                              ),
                             Text('H: ${stock.dayHigh.asCurrency}',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontFeatures: const [
@@ -384,6 +384,18 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                                 )),
                           ],
                         ),
+                        if (bidPrice != null && askPrice != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Bid ${bidPrice.asCurrency}  •  Ask ${askPrice.asCurrency}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -647,18 +659,26 @@ class _SummaryRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium,
+        Flexible(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                fontSize: bold ? 16 : 14,
-                color: valueColor,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: bold ? 16 : 14,
+                  color: valueColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+            textAlign: TextAlign.right,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
     );

@@ -66,7 +66,7 @@ class HoldingsScreen extends ConsumerWidget {
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    itemExtent: 104,
+                    itemExtent: 114,
                     itemCount: symbolOrder.symbols.length,
                     itemBuilder: (context, index) {
                       final symbol = symbolOrder.symbols[index];

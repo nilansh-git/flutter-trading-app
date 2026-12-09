@@ -50,41 +50,54 @@ class HoldingsSummaryCard extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Portfolio Current Value',
-                        style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      summary.totalCurrentValue.asCurrency,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Portfolio Current Value',
+                          style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          summary.totalCurrentValue.asCurrency,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('Unrealized P&L', style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${summary.totalPnl >= 0 ? '+' : ''}${summary.totalPnl.asCurrency}',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: pnlColor,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('Unrealized P&L', style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${summary.totalPnl >= 0 ? '+' : ''}${summary.totalPnl.asCurrency}',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: pnlColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    ChangePillBadge(
-                      change: summary.totalPnl,
-                      changePercent: summary.totalPnlPercent,
-                      compact: true,
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      ChangePillBadge(
+                        change: summary.totalPnl,
+                        changePercent: summary.totalPnlPercent,
+                        compact: true,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -177,30 +190,41 @@ class HoldingsSortBar extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'Sort portfolio by',
+            'Sort by',
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
-          DropdownButton<HoldingsSortOption>(
-            dropdownColor: theme.colorScheme.surface,
-            value: currentSort,
-            underline: const SizedBox.shrink(),
-            items: HoldingsSortOption.values
-                .map(
-                  (option) => DropdownMenuItem(
-                    value: option,
-                    child:
-                        Text(option.label, style: const TextStyle(fontSize: 13)),
-                  ),
-                )
-                .toList(),
-            onChanged: (value) {
-              if (value != null) {
-                AppHaptics.selection();
-                ref.read(holdingsSortProvider.notifier).state = value;
-              }
-            },
+          const SizedBox(width: 12),
+          Flexible(
+            child: DropdownButton<HoldingsSortOption>(
+              dropdownColor: theme.colorScheme.surface,
+              value: currentSort,
+              isExpanded: true,
+              alignment: AlignmentDirectional.centerEnd,
+              underline: const SizedBox.shrink(),
+              items: HoldingsSortOption.values
+                  .map(
+                    (option) => DropdownMenuItem(
+                      value: option,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          option.label,
+                          style: const TextStyle(fontSize: 13),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  AppHaptics.selection();
+                  ref.read(holdingsSortProvider.notifier).state = value;
+                }
+              },
+            ),
           ),
         ],
       ),

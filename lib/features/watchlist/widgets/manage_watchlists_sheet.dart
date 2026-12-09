@@ -43,21 +43,25 @@ class ManageWatchlistsSheet extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Manage Watchlists',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Manage Watchlists',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      Text(
-                        'Drag handle to reorder tabs',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+                        Text(
+                          'Drag handle to reorder tabs',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: () => _createWatchlist(context, ref, watchlists),
                     icon: const Icon(Icons.add, size: 18),
