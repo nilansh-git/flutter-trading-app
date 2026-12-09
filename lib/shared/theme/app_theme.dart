@@ -106,12 +106,13 @@ class AppTheme {
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
+          toolbarHeight: 58,
           surfaceTintColor: Colors.transparent,
           titleTextStyle: TextStyle(
             color: lightTextPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
           ),
         ),
         cardTheme: CardThemeData(
@@ -245,12 +246,13 @@ class AppTheme {
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
+          toolbarHeight: 58,
           surfaceTintColor: Colors.transparent,
           titleTextStyle: TextStyle(
             color: textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
           ),
         ),
         cardTheme: CardThemeData(

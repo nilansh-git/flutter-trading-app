@@ -42,11 +42,11 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 14,
+        titleSpacing: 16,
         title: const Row(
           children: [
-            AppLogoMark(size: 24),
-            SizedBox(width: 8),
+            AppLogoMark(size: 26),
+            SizedBox(width: 10),
             Flexible(
               child: Text('Live Market', overflow: TextOverflow.ellipsis),
             ),
@@ -100,30 +100,46 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
             child: _showSearch
                 ? Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                    child: TextField(
-                      controller: _searchController,
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        hintText: 'Search stock or sector...',
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
-                        suffixIcon: searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 17),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  ref
-                                      .read(marketSearchQueryProvider.notifier)
-                                      .state = '';
-                                },
-                              )
-                            : null,
+                    child: SizedBox(
+                      height: 40,
+                      child: TextField(
+                        controller: _searchController,
+                        autofocus: true,
+                        style: const TextStyle(fontSize: 13.5),
+                        textAlignVertical: TextAlignVertical.center,
+                        decoration: InputDecoration(
+                          hintText: 'Search stock or sector...',
+                          prefixIcon: const Icon(Icons.search, size: 18),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 38,
+                            maxHeight: 40,
+                          ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 0),
+                          suffixIcon: searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear, size: 17),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    ref
+                                        .read(
+                                            marketSearchQueryProvider.notifier)
+                                        .state = '';
+                                  },
+                                )
+                              : null,
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 36,
+                            maxHeight: 40,
+                          ),
+                        ),
+                        onChanged: (v) {
+                          ref.read(marketSearchQueryProvider.notifier).state =
+                              v;
+                        },
                       ),
-                      onChanged: (v) {
-                        ref.read(marketSearchQueryProvider.notifier).state = v;
-                      },
                     ),
                   )
                 : const SizedBox.shrink(),
@@ -186,6 +202,14 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                 PopupMenuButton<MarketSort>(
                   tooltip: 'Sort Market',
                   initialValue: currentSort,
+                  offset: const Offset(0, 38),
+                  elevation: 8,
+                  color: theme.cardColor,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: theme.dividerColor, width: 0.8),
+                  ),
                   onSelected: (v) {
                     AppHaptics.selection();
                     ref.read(marketSortProvider.notifier).state = v;
@@ -240,6 +264,8 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
                   )
                 : ListView.builder(
                     key: const ValueKey('live-prices-list'),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.zero,
                     itemExtent: 86,
                     itemCount: symbolOrder.symbols.length,

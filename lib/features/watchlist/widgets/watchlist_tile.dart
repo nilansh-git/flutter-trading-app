@@ -37,7 +37,7 @@ class WatchlistTile extends ConsumerWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: theme.dividerColor, width: 0.5),
@@ -47,10 +47,10 @@ class WatchlistTile extends ConsumerWidget {
               children: [
                 if (dragHandle != null) ...[
                   dragHandle!,
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 4),
                 ],
-                StockBadge(symbol: symbol, isUp: isUp, size: 30),
-                const SizedBox(width: 8),
+                StockBadge(symbol: symbol, isUp: isUp, size: 32),
+                const SizedBox(width: 10),
                 Expanded(
                   flex: 3,
                   child: Column(
@@ -61,12 +61,12 @@ class WatchlistTile extends ConsumerWidget {
                         symbol,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                          fontSize: 14.5,
                           letterSpacing: 0.1,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
                         'NSE • $companyName',
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -77,13 +77,13 @@ class WatchlistTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 if (hasPrice) ...[
                   Sparkline(
                     points: history,
                     color: priceColor,
-                    width: 44,
-                    height: 20,
+                    width: 48,
+                    height: 22,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -102,7 +102,7 @@ class WatchlistTile extends ConsumerWidget {
                               stock.lastPrice.asCurrency,
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 14,
+                                fontSize: 14.5,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures()
                                 ],

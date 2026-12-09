@@ -46,13 +46,15 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       _selectedWatchlistId = null;
     }
 
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 14,
+        titleSpacing: 16,
         title: const Row(
           children: [
-            AppLogoMark(size: 24),
-            SizedBox(width: 8),
+            AppLogoMark(size: 26),
+            SizedBox(width: 10),
             Flexible(
               child: Text('Watchlists', overflow: TextOverflow.ellipsis),
             ),
@@ -62,49 +64,52 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
           const ThemeToggleButton(),
           if (selectedWatchlist != null)
             PopupMenuButton<String>(
+              tooltip: 'Watchlist options',
+              offset: const Offset(0, 44),
+              elevation: 8,
+              color: theme.cardColor,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: theme.dividerColor, width: 0.8),
+              ),
+              icon: const Icon(Icons.more_vert),
               onSelected: (action) =>
                   _handleMenuAction(action, selectedWatchlist!.id),
-              itemBuilder: (context) => const [
-                PopupMenuItem(
+              itemBuilder: (context) => [
+                _buildMenuOption(
+                  context,
                   value: 'manage',
-                  child: Row(
-                    children: [
-                      Icon(Icons.reorder, size: 20),
-                      SizedBox(width: 8),
-                      Text('Manage & Reorder'),
-                    ],
-                  ),
+                  icon: Icons.reorder_rounded,
+                  color: theme.colorScheme.primary,
+                  title: 'Manage & Reorder',
+                  subtitle: 'Organize all watchlists',
                 ),
-                PopupMenuItem(
+                _buildMenuOption(
+                  context,
                   value: 'rename',
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit, size: 20),
-                      SizedBox(width: 8),
-                      Text('Rename'),
-                    ],
-                  ),
+                  icon: Icons.edit_outlined,
+                  color: AppTheme.accentBlue,
+                  title: 'Rename',
+                  subtitle: 'Change watchlist name',
                 ),
-                PopupMenuItem(
+                _buildMenuOption(
+                  context,
                   value: 'duplicate',
-                  child: Row(
-                    children: [
-                      Icon(Icons.copy, size: 20),
-                      SizedBox(width: 8),
-                      Text('Duplicate'),
-                    ],
-                  ),
+                  icon: Icons.copy_rounded,
+                  color: AppTheme.accentOrange,
+                  title: 'Duplicate',
+                  subtitle: 'Clone stocks to a new list',
                 ),
-                PopupMenuItem(
+                const PopupMenuDivider(height: 8),
+                _buildMenuOption(
+                  context,
                   value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete, size: 20, color: AppTheme.primaryRed),
-                      SizedBox(width: 8),
-                      Text('Delete',
-                          style: TextStyle(color: AppTheme.primaryRed)),
-                    ],
-                  ),
+                  icon: Icons.delete_outline_rounded,
+                  color: AppTheme.primaryRed,
+                  title: 'Delete',
+                  subtitle: 'Remove this watchlist',
+                  isDestructive: true,
                 ),
               ],
             ),
@@ -167,40 +172,57 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
           child: Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Filter ${watchlist.name}...',
-                    prefixIcon: const Icon(Icons.search, size: 18),
-                    isDense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 17),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : null,
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchController,
+                    style: const TextStyle(fontSize: 13.5),
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      hintText: 'Filter ${watchlist.name}...',
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 38,
+                        maxHeight: 40,
+                      ),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 0),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 17),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      suffixIconConstraints: const BoxConstraints(
+                        minWidth: 36,
+                        maxHeight: 40,
+                      ),
+                    ),
+                    onChanged: (v) => setState(() => _searchQuery = v),
                   ),
-                  onChanged: (v) => setState(() => _searchQuery = v),
                 ),
               ),
               const SizedBox(width: 8),
               SizedBox(
-                height: 36,
+                height: 40,
                 child: FilledButton.tonalIcon(
                   onPressed: () => _showAddStockDialog(watchlist.id),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add', style: TextStyle(fontSize: 12.5)),
+                  icon: const Icon(Icons.add, size: 17),
+                  label: const Text(
+                    'Add',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
                   style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     backgroundColor:
                         theme.colorScheme.primary.withValues(alpha: 0.14),
                     foregroundColor: theme.colorScheme.primary,
@@ -236,6 +258,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                 )
               : isFiltering
                   ? ListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: EdgeInsets.zero,
                       itemCount: filteredSymbols.length,
                       itemBuilder: (context, index) {
@@ -250,6 +274,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                       },
                     )
                   : ReorderableListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       buildDefaultDragHandles: false,
                       padding: EdgeInsets.zero,
                       itemCount: filteredSymbols.length,
@@ -479,5 +505,57 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
         });
       }
     });
+  }
+
+  PopupMenuItem<String> _buildMenuOption(
+    BuildContext context, {
+    required String value,
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    bool isDestructive = false,
+  }) {
+    final theme = Theme.of(context);
+    return PopupMenuItem<String>(
+      value: value,
+      height: 52,
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDestructive
+                        ? AppTheme.primaryRed
+                        : theme.textTheme.titleSmall?.color,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

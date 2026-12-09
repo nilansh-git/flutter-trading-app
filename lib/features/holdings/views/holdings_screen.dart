@@ -17,11 +17,11 @@ class HoldingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 14,
+        titleSpacing: 16,
         title: const Row(
           children: [
-            AppLogoMark(size: 24),
-            SizedBox(width: 8),
+            AppLogoMark(size: 26),
+            SizedBox(width: 10),
             Flexible(
               child: Text('Holdings', overflow: TextOverflow.ellipsis),
             ),
@@ -74,6 +74,8 @@ class HoldingsScreen extends ConsumerWidget {
                 ),
                 Expanded(
                   child: ListView.builder(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.zero,
                     itemExtent: 82,
                     itemCount: symbolOrder.symbols.length,

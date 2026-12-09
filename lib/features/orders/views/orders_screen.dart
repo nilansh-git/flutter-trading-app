@@ -171,11 +171,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 14,
+        titleSpacing: 16,
         title: const Row(
           children: [
-            AppLogoMark(size: 24),
-            SizedBox(width: 8),
+            AppLogoMark(size: 26),
+            SizedBox(width: 10),
             Flexible(
               child: Text('Orders & Wallet', overflow: TextOverflow.ellipsis),
             ),
@@ -267,29 +267,43 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           if (allOrders.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: 'Search orders by symbol or ID...',
-                  prefixIcon: const Icon(Icons.search, size: 19),
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  suffixIcon: searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            ref
-                                .read(orderSearchQueryProvider.notifier)
-                                .state = '';
-                          },
-                        )
-                      : null,
+              child: SizedBox(
+                height: 40,
+                child: TextField(
+                  controller: _searchController,
+                  style: const TextStyle(fontSize: 13.5),
+                  textAlignVertical: TextAlignVertical.center,
+                  decoration: InputDecoration(
+                    hintText: 'Search orders by symbol or ID...',
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 38,
+                      maxHeight: 40,
+                    ),
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                    suffixIcon: searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 17),
+                            padding: EdgeInsets.zero,
+                            onPressed: () {
+                              _searchController.clear();
+                              ref
+                                  .read(orderSearchQueryProvider.notifier)
+                                  .state = '';
+                            },
+                          )
+                        : null,
+                    suffixIconConstraints: const BoxConstraints(
+                      minWidth: 36,
+                      maxHeight: 40,
+                    ),
+                  ),
+                  onChanged: (v) {
+                    ref.read(orderSearchQueryProvider.notifier).state = v;
+                  },
                 ),
-                onChanged: (v) {
-                  ref.read(orderSearchQueryProvider.notifier).state = v;
-                },
               ),
             ),
             Padding(
@@ -341,6 +355,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         subtitle: 'Try changing your side filter or search query',
                       )
                     : ListView.builder(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: EdgeInsets.zero,
                         itemCount: orders.length,
                         itemBuilder: (context, index) {
