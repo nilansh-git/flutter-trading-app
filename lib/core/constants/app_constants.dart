@@ -14,6 +14,8 @@ class AppConstants {
     'AXISBANK',
   ];
 
+  static final Set<String> validSymbolSet = Set<String>.unmodifiable(stockSymbols);
+
   /// Starting prices for each stock (in INR)
   static const Map<String, double> startingPrices = {
     'RELIANCE': 2450.00,
@@ -34,8 +36,14 @@ class AppConstants {
   /// Stress test tick interval (5+ ticks/sec per stock = 50+ ticks/sec overall)
   static const int stressTickIntervalMs = 50;
 
+  /// Rolling history length kept per stock for sparklines
+  static const int priceHistoryCapacity = 30;
+
   /// Initial wallet balance
   static const double initialWalletBalance = 100000.0;
+
+  /// Upper bound on shares per single order to prevent integer overflow/layout abuse
+  static const int maxOrderQuantity = 1000000;
 
   /// Storage keys
   static const String watchlistsKey = 'watchlists';
@@ -43,4 +51,6 @@ class AppConstants {
   static const String orderHistoryKey = 'order_history';
   static const String holdingsKey = 'holdings';
   static const String tickIntervalKey = 'tick_interval_ms';
+  static const String themeModeKey = 'theme_mode';
+  static const String realizedPnlKey = 'realized_pnl_paise';
 }

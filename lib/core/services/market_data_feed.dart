@@ -3,6 +3,21 @@ import 'dart:math';
 import '../constants/app_constants.dart';
 import '../models/stock.dart';
 
+/// Snapshot of real-time market feed throughput.
+class FeedTelemetry {
+  final int ticksPerSecond;
+  final int updatesPerSecond;
+  final int tickIntervalMs;
+  final bool isRunning;
+
+  const FeedTelemetry({
+    required this.ticksPerSecond,
+    required this.updatesPerSecond,
+    required this.tickIntervalMs,
+    required this.isRunning,
+  });
+}
+
 /// A mock market data feed that continuously emits price ticks for stocks.
 /// This is the single source of price data for the entire app.
 class MarketDataFeed {
@@ -19,6 +34,9 @@ class MarketDataFeed {
       StreamController<Map<String, Stock>>.broadcast();
 
   final Map<String, Stock> _currentPrices = {};
+  final Map<String, List<double>> _priceHistory = {};
+  final List<({DateTime time, int updates})> _recentTicks = [];
+
   Timer? _tickTimer;
   int _tickIntervalMs = AppConstants.defaultTickIntervalMs;
   final double _volatility = 0.008;
@@ -42,7 +60,30 @@ class MarketDataFeed {
   /// Whether feed is actively ticking.
   bool get isRunning => _isRunning;
 
-  /// Initializes the feed with starting prices and starts ticking.
+  /// Rolling price history (up to [AppConstants.priceHistoryCapacity] points).
+  List<double> getPriceHistory(String symbol) {
+    return List.unmodifiable(_priceHistory[symbol] ?? const []);
+  }
+
+  /// Current sliding-window (1s) throughput telemetry.
+  FeedTelemetry get telemetry {
+    final now = DateTime.now();
+    _pruneTelemetry(now);
+    final updates = _recentTicks.fold<int>(0, (sum, e) => sum + e.updates);
+    return FeedTelemetry(
+      ticksPerSecond: _recentTicks.length,
+      updatesPerSecond: updates,
+      tickIntervalMs: _tickIntervalMs,
+      isRunning: _isRunning,
+    );
+  }
+
+  void _pruneTelemetry(DateTime now) {
+    final cutoff = now.subtract(const Duration(seconds: 1));
+    _recentTicks.removeWhere((e) => e.time.isBefore(cutoff));
+  }
+
+  /// Initializes the feed with starting prices and optionally starts ticking.
   void initialize({bool startTicking = true}) {
     if (_isDisposed) return;
 
@@ -56,6 +97,7 @@ class MarketDataFeed {
           previousClose: startingPrice,
           lastUpdated: now,
         );
+        _priceHistory[symbol] = [startingPrice];
       }
       _isInitialized = true;
     }
@@ -88,17 +130,29 @@ class MarketDataFeed {
       final newStock = stock.generateTick(_random, volatility: _volatility);
       _currentPrices[symbol] = newStock;
       updates[symbol] = newStock;
+
+      final history = _priceHistory.putIfAbsent(symbol, () => []);
+      history.add(newStock.lastPrice);
+      if (history.length > AppConstants.priceHistoryCapacity) {
+        history.removeAt(0);
+      }
     }
 
-    if (updates.isNotEmpty && !_priceController.isClosed) {
-      _priceController.add(updates);
+    if (updates.isNotEmpty) {
+      final now = DateTime.now();
+      _recentTicks.add((time: now, updates: updates.length));
+      _pruneTelemetry(now);
+
+      if (!_priceController.isClosed) {
+        _priceController.add(updates);
+      }
     }
   }
 
   List<String> _pickTickSymbols() {
     final all = List<String>.from(_currentPrices.keys);
     all.shuffle(_random);
-    // In stress mode (<200ms), update 6 stocks per tick (at 50ms = 120 ticks/s total = 12/s/stock).
+    // In stress mode (<=100ms), update 6 stocks per tick (at 50ms = 120 updates/s).
     // In normal mode, update 3-5 stocks per tick so unaffected rows stay untouched.
     final count = _tickIntervalMs <= 100
         ? min(6, all.length)
@@ -125,9 +179,10 @@ class MarketDataFeed {
     };
   }
 
-  /// Pauses the feed.
+  /// Pauses the feed (e.g., when app goes to background).
   void pause() {
     _tickTimer?.cancel();
+    _tickTimer = null;
     _isRunning = false;
   }
 
@@ -147,6 +202,7 @@ class MarketDataFeed {
   /// Disposes resources.
   void dispose() {
     _tickTimer?.cancel();
+    _tickTimer = null;
     _isRunning = false;
     _isDisposed = true;
     if (!_priceController.isClosed) {

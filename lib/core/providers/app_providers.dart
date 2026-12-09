@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_constants.dart';
 import '../models/holding.dart';
@@ -9,6 +10,8 @@ import '../models/wallet.dart';
 import '../models/watchlist.dart';
 import '../services/market_data_feed.dart';
 import '../services/storage_service.dart';
+import '../utils/async_mutex.dart';
+import '../utils/input_sanitizer.dart';
 import '../utils/money_utils.dart';
 
 // ========== Core Services ==========
@@ -28,12 +31,21 @@ final storageServiceProvider = Provider<StorageService>((ref) {
   return StorageService();
 });
 
+/// Mutex serializing order execution to prevent double-tap races.
+final orderExecutionMutexProvider = Provider<AsyncMutex>((ref) {
+  return AsyncMutex();
+});
+
 // ========== Market Data State ==========
 
 /// Notifier holding the latest snapshot of all stocks from [MarketDataFeed].
+/// Coalesces rapid stress-mode timer ticks (~60fps) while applying normal
+/// and manual ticks immediately.
 class PricesNotifier extends StateNotifier<Map<String, Stock>> {
   final MarketDataFeed _feed;
   StreamSubscription<Map<String, Stock>>? _subscription;
+  final Map<String, Stock> _pendingUpdates = {};
+  Timer? _coalesceTimer;
 
   PricesNotifier(this._feed) : super(_feed.currentPrices) {
     if (!_feed.isInitialized) {
@@ -42,15 +54,38 @@ class PricesNotifier extends StateNotifier<Map<String, Stock>> {
     }
     _subscription = _feed.priceStream.listen((updates) {
       if (!mounted) return;
-      state = {
-        ...state,
-        ...updates,
-      };
+      if (_feed.isRunning && _feed.tickIntervalMs <= 80) {
+        _pendingUpdates.addAll(updates);
+        _coalesceTimer ??= Timer(const Duration(milliseconds: 16), _flushPending);
+      } else {
+        if (_pendingUpdates.isNotEmpty) {
+          _pendingUpdates.addAll(updates);
+          _flushPending();
+        } else {
+          state = {
+            ...state,
+            ...updates,
+          };
+        }
+      }
     });
+  }
+
+  void _flushPending() {
+    _coalesceTimer?.cancel();
+    _coalesceTimer = null;
+    if (!mounted || _pendingUpdates.isEmpty) return;
+    final batch = Map<String, Stock>.from(_pendingUpdates);
+    _pendingUpdates.clear();
+    state = {
+      ...state,
+      ...batch,
+    };
   }
 
   @override
   void dispose() {
+    _coalesceTimer?.cancel();
     _subscription?.cancel();
     super.dispose();
   }
@@ -65,6 +100,13 @@ final currentPricesProvider =
 /// Fine-grained per-symbol provider: rebuilds listeners ONLY when this symbol's [Stock] changes.
 final stockPriceProvider = Provider.family<Stock?, String>((ref, symbol) {
   return ref.watch(currentPricesProvider.select((prices) => prices[symbol]));
+});
+
+/// Rolling price history points for a symbol, updated on each tick.
+final stockHistoryProvider =
+    Provider.family<List<double>, String>((ref, symbol) {
+  ref.watch(stockPriceProvider(symbol));
+  return ref.read(marketDataFeedProvider).getPriceHistory(symbol);
 });
 
 // ========== Watchlist State ==========
@@ -91,15 +133,34 @@ class WatchlistsNotifier extends StateNotifier<List<Watchlist>> {
   }
 
   Future<Watchlist> createWatchlist(String name) async {
-    final watchlist = Watchlist(name: name);
+    final cleanName = InputSanitizer.sanitizeWatchlistName(name);
+    if (cleanName.isEmpty) {
+      throw ArgumentError('Watchlist name cannot be empty');
+    }
+    final duplicate = state.any(
+        (w) => w.name.trim().toLowerCase() == cleanName.toLowerCase());
+    if (duplicate) {
+      throw ArgumentError('A watchlist named "$cleanName" already exists');
+    }
+    final watchlist = Watchlist(name: cleanName);
     state = [...state, watchlist];
     await _saveWatchlists();
     return watchlist;
   }
 
   Future<void> renameWatchlist(String id, String newName) async {
-    state =
-        state.map((w) => w.id == id ? w.copyWith(name: newName) : w).toList();
+    final cleanName = InputSanitizer.sanitizeWatchlistName(newName);
+    if (cleanName.isEmpty) {
+      throw ArgumentError('Watchlist name cannot be empty');
+    }
+    final duplicate = state.any(
+        (w) => w.id != id && w.name.trim().toLowerCase() == cleanName.toLowerCase());
+    if (duplicate) {
+      throw ArgumentError('A watchlist named "$cleanName" already exists');
+    }
+    state = state
+        .map((w) => w.id == id ? w.copyWith(name: cleanName) : w)
+        .toList();
     await _saveWatchlists();
   }
 
@@ -320,11 +381,15 @@ final sortedHoldingSymbolsProvider = Provider<SymbolOrder>((ref) {
     return SymbolOrder(symbols);
   }
 
-  final prices = ref.watch(currentPricesProvider);
+  // Subscribe ONLY to live prices of currently held symbols so unrelated
+  // stock ticks do not trigger portfolio re-sorting.
+  final heldPrices = <String, double>{
+    for (final h in holdings.values)
+      h.symbol: ref.watch(stockPriceProvider(h.symbol))?.lastPrice ?? h.lastPrice,
+  };
 
   int liveCurrentValuePaise(Holding h) {
-    final livePrice = prices[h.symbol]?.lastPrice ?? h.lastPrice;
-    return MoneyUtils.toPaise(livePrice) * h.quantity;
+    return MoneyUtils.toPaise(heldPrices[h.symbol]!) * h.quantity;
   }
 
   int livePnlPaise(Holding h) {
@@ -380,14 +445,20 @@ class HoldingsSummary {
 
 final holdingsSummaryProvider = Provider<HoldingsSummary>((ref) {
   final holdings = ref.watch(holdingsProvider);
-  final prices = ref.watch(currentPricesProvider);
+  if (holdings.isEmpty) {
+    return const HoldingsSummary(
+      totalInvestedPaise: 0,
+      totalCurrentValuePaise: 0,
+    );
+  }
 
   var investedPaise = 0;
   var currentPaise = 0;
 
   for (final h in holdings.values) {
     investedPaise += h.totalInvestedPaise;
-    final livePrice = prices[h.symbol]?.lastPrice ?? h.lastPrice;
+    final livePrice =
+        ref.watch(stockPriceProvider(h.symbol))?.lastPrice ?? h.lastPrice;
     currentPaise += MoneyUtils.toPaise(livePrice) * h.quantity;
   }
 
@@ -397,8 +468,47 @@ final holdingsSummaryProvider = Provider<HoldingsSummary>((ref) {
   );
 });
 
-// ========== Tick Interval Setting ==========
+// ========== Tick Interval & Theme Settings ==========
 
 final tickIntervalProvider = StateProvider<int>((ref) {
   return AppConstants.defaultTickIntervalMs;
+});
+
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  final StorageService _storage;
+
+  ThemeModeNotifier(this._storage)
+      : super(_parseMode(_storage.loadThemeModeSync()));
+
+  static ThemeMode _parseMode(String raw) {
+    switch (raw) {
+      case 'light':
+        return ThemeMode.light;
+      case 'system':
+        return ThemeMode.system;
+      case 'dark':
+      default:
+        return ThemeMode.dark;
+    }
+  }
+
+  Future<void> toggle() async {
+    final next = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    state = next;
+    await _storage.saveThemeMode(next == ThemeMode.light ? 'light' : 'dark');
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    state = mode;
+    final serialized = mode == ThemeMode.light
+        ? 'light'
+        : (mode == ThemeMode.system ? 'system' : 'dark');
+    await _storage.saveThemeMode(serialized);
+  }
+}
+
+final themeModeProvider =
+    StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
+  final storage = ref.watch(storageServiceProvider);
+  return ThemeModeNotifier(storage);
 });
