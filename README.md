@@ -1,175 +1,114 @@
-# Trading App - Flutter Assignment
+# Trading App — Flutter Real-Time Market & Portfolio Simulator
 
-A fully-featured trading app built with Flutter demonstrating real-time market data, portfolio management, and trading workflows.
+A high-craft, real-time Flutter trading application implementing multi-watchlist management, a single-source-of-truth mock market feed with stress telemetry, a precision Buy/Sell ticket, live portfolio P&L tracking, and persistent order history.
 
-## Features
+---
 
-### 1. Watchlist
-- Create, rename, and delete multiple watchlists
-- Add/remove stocks from a picker of 10 available stocks
-- Drag-to-reorder stocks within a watchlist
-- Live price updates with green/red flash animations
-- Persists across app restarts using SharedPreferences
-- Tap a stock to open Buy/Sell ticket pre-filled with that stock
+## Core Features
 
-### 2. Live Prices
-- Real-time market overview for all 10 stocks
-- Live LTP, change, change% with brief flash on update (green up / red down)
-- Configurable tick rate (default: 500ms, stress test: 50ms)
-- Smooth UI performance even under high tick rates (50+ ticks/sec)
-- Single source of truth for price data across the entire app
+### 1. Multi-Watchlist Management
+- **Create, rename, duplicate, delete, and drag-reorder watchlists** via the Manage Watchlists bottom sheet.
+- **Drag-to-reorder stocks** inside a watchlist (`ReorderableListView.builder`) with preserved per-symbol live price bindings.
+- **Add stocks** via a live-updating 10-stock picker (`RELIANCE`, `TCS`, `INFY`, `HDFCBANK`, `ICICIBANK`, `SBIN`, `ITC`, `LT`, `BHARTIARTL`, `AXISBANK`) with search.
+- **Swipe-to-remove** (`Dismissible`) with an **Undo** snackbar restoring stocks to their exact original position.
+- **Search filter** inside any watchlist (reordering safely paused while filtered).
+- **Persistent across restarts** using `SharedPreferences` with schema validation.
 
-### 3. Buy/Sell Ticket
-- Pre-filled stock when opened from watchlist or holdings
-- Side selection (Buy/Sell) with quantity input
-- Live LTP displayed and updates in real-time
-- Order value = quantity × LTP at submission time
-- Margin/balance validation for Buy orders
-- Quantity-held validation for Sell orders
-- Inline validation errors
-- On submit: updates wallet/holdings, records order, shows confirmation
-- Persists wallet balance and order history across restarts
+### 2. Live Market Feed & Stress Telemetry
+- **Single source of truth** (`MarketDataFeed`) broadcasting selective per-tick updates and maintaining a 30-point rolling price history for inline **custom-painted sparklines** (`SparklinePainter`).
+- **Intraday High/Low range bars** (`RangeBar`), company/sector metadata, ticker badges, and pill-shaped change indicators (`ChangePillBadge`).
+- **Tick-direction flash animations** (`PriceFlash`) that trigger green on up-ticks and red on down-ticks, isolated inside `RepaintBoundary` layers.
+- **Market Breadth hero banner** showing live Advancers vs. Decliners and average market `%`.
+- **Search, filter (`All`, `Gainers`, `Losers`), and sort** (`Default`, `Top Gainers`, `Top Losers`, `A-Z`, `Price High-Low`).
+- **Configurable tick rate & Stress Telemetry HUD**: `Slow (1s)`, `Normal (500ms)`, `Fast (150ms)`, and `Stress (50ms)` (100+ stock updates/sec) with live `Ticks/s`, `Updates/s`, `UI Frame` FPS readout, and `Pause`/`Resume`.
 
-### 4. Holdings
-- Portfolio view with live P&L updates
-- Shows: symbol, quantity, avg cost, LTP, current value, P&L (₹ and %)
-- Sortable by P&L, symbol, current value (default: P&L descending)
-- Aggregate summary: total invested, current value, total P&L (₹ and %)
-- Tap row to open Buy/Sell ticket pre-filled
-- Empty state when no holdings exist
-- Persists holdings across app restarts
+### 3. Buy/Sell Order Ticket
+- **Pre-filled** when tapped from Watchlist, Live Market, Holdings, or Trade Again in Orders—with a symbol dropdown to switch stocks.
+- **Strict whole-share validation**: rejects fractional, zero, negative, non-numeric, and oversized (`> 1,000,000`) quantities inline.
+- **Live quote hero card**: live LTP, sparkline, intraday range bar, and simulated Bid/Ask spread.
+- **Quick quantity chips** (`+1`, `+5`, `+10`, `25%`, `50%`, `MAX` affordable/held).
+- **Live impact preview**: Projected Order Value, Balance After Order, Post-Trade Quantity, and Projected Avg Cost.
+- **Atomic execution & quote-drift guard**: serialized through `AsyncMutex` (`TradeExecutor`) against the latest feed price at submission time.
+
+### 4. Holdings, Realized P&L & Orders
+- **Gradient portfolio hero card**: Current Value, Invested Capital, **Unrealized P&L** (₹ & %), **Realized P&L** (exact cost-basis accounting on sells), and Available Cash.
+- **Per-holding allocation %** with progress bars, live P&L, and `PriceFlash` LTP.
+- **Dynamic sorting**: `P&L (High to Low)` (default, automatically reorders as prices cross), `Symbol (A-Z)`, and `Current Value (High to Low)`.
+- **Orders & Wallet tab**: searchable & filterable (`All`, `Buy`, `Sell`) order history, tap-for-**Trade Receipt** bottom sheet, and **Reset Demo Account** confirmation dialog.
+- **Light & Dark themes** (persisted) + **Responsive layout** (`NavigationBar` on mobile `< 800px`, `NavigationRail` on tablet/desktop/web `>= 800px`).
+
+---
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    Feed["MarketDataFeed (Singleton / Isolated)\n30-tick history + telemetry"] -->|"priceStream (changed symbols)"| Prices["PricesNotifier\n(60fps coalesced in stress mode)"]
+    Prices -->|"select(symbol)"| Cell["stockPriceProvider(symbol)\nWatchlistTile / StockCard / HoldingTile"]
+    Cell -->|"rebuilds only changed symbol"| Flash["RepaintBoundary + PriceFlash"]
+    Feed -->|"exact latest quote"| Exec["TradeExecutor + AsyncMutex\n(Buy / Sell / Realized P&L / Reset)"]
+    Exec --> State["Wallet / Holdings / Orders / RealizedPnl"]
+    State <-->|"JSON + schema validation"| Storage["StorageService (SharedPreferences)"]
 ```
+
+### Key Engineering Decisions
+- **Zero Floating-Point Drift (`MoneyUtils`):** All prices, wallet balances, cost bases (`totalInvestedPaise`), order values, and P&L calculations run in integer **paise** (`100 paise = ₹1.00`), verified across a 1,000-step randomized trade/tick stress test.
+- **Fine-Grained Rebuild Isolation:** Screens never watch the entire price map at the root scaffold. Each row subscribes via `stockPriceProvider(symbol)` (`select`), wrapped in `RepaintBoundary` with fixed `itemExtent` list scrolling.
+- **Storage Hardening & Recovery:** `StorageService` validates loaded JSON on startup (clamping/filtering corrupt entries, negative balances, unknown symbols, and duplicate IDs) and surfaces non-fatal recovery notices.
+- **Lifecycle Awareness:** `WidgetsBindingObserver` pauses the mock timer when backgrounded and resumes cleanly on foreground.
+
+---
+
+## Folder Structure
+
+```text
 lib/
 ├── core/
-│   ├── models/          # Stock, Watchlist, Order, Holding, Wallet
+│   ├── constants/       # 10 stocks, starting prices, metadata, bounds, keys
+│   ├── models/          # Stock, Watchlist, Holding, Order, Wallet
+│   ├── providers/       # Riverpod notifiers, TradeExecutor, filters, sorting
 │   ├── services/        # MarketDataFeed, StorageService
-│   ├── providers/       # Riverpod providers for state management
-│   └── constants/       # App constants
+│   └── utils/           # MoneyUtils, InputSanitizer, AsyncMutex, AppHaptics
 ├── features/
-│   ├── watchlist/       # Watchlist feature
-│   ├── live_prices/     # Live prices feature
-│   ├── buy_sell_ticket/ # Buy/Sell ticket feature
-│   └── holdings/        # Holdings feature
-└── shared/
-    ├── theme/           # AppTheme (dark theme optimized for trading)
-    ├── widgets/         # Common reusable widgets
-    └── extensions/      # Number formatting extensions
+│   ├── watchlist/       # WatchlistScreen, ManageWatchlistsSheet, AddStockDialog, tiles
+│   ├── live_prices/     # LivePricesScreen, MarketPulseBanner, StressTelemetryPanel
+│   ├── buy_sell_ticket/ # BuySellTicketScreen, OrderConfirmationScreen
+│   ├── holdings/        # HoldingsScreen, HoldingsSummaryCard, HoldingsSortBar, HoldingTile
+│   └── orders/          # OrdersScreen, Trade Receipt sheet, Demo Reset
+├── shared/
+│   ├── theme/           # AppTheme (Dark & Light Material 3 themes)
+│   └── widgets/         # PriceFlash, SparklinePainter, RangeBar, ChangePillBadge
+└── main.dart            # App lifecycle observer, responsive NavigationBar/Rail shell
 ```
 
-## Tech Stack
-
-- **Flutter** (stable channel)
-- **Riverpod** for state management
-- **SharedPreferences** for persistence
-- **intl** for number formatting
-- **uuid** for unique IDs
-- **reorderables** for drag-and-drop
+---
 
 ## Getting Started
 
 ### Prerequisites
-- Flutter SDK (stable channel) - version 3.16+
-- Dart SDK 3.2+
-- Android Studio / VS Code with Flutter extensions
+- Flutter SDK (stable channel, 3.16+ / Dart 3.2+)
 
-### Installation
-
-1. Clone the repository:
+### Run the App
 ```bash
-git clone <repository-url>
-cd trading_app
-```
-
-2. Install dependencies:
-```bash
+git clone https://github.com/nilansh-git/flutter-trading-app.git
+cd flutter-trading-app
 flutter pub get
-```
-
-3. Run the app:
-```bash
 flutter run
 ```
 
-The app will start with:
-- Default watchlist "My Watchlist"
-- 10 pre-configured Indian stocks with realistic starting prices
-- Initial wallet balance of ₹100,000
-- Mock market data feed running at 2 ticks/second (500ms interval)
+---
 
-## Stocks Used
+## Testing & Verification
 
-| Symbol | Starting Price (₹) |
-|--------|-------------------|
-| RELIANCE | 2,450.00 |
-| TCS | 3,850.00 |
-| INFY | 1,650.00 |
-| HDFCBANK | 1,620.00 |
-| ICICIBANK | 1,080.00 |
-| SBIN | 620.00 |
-| ITC | 445.00 |
-| LT | 3,250.00 |
-| BHARTIARTL | 1,150.00 |
-| AXISBANK | 1,050.00 |
+The test suite is organized under `test/`:
+- `test/unit/` — `MoneyUtils` & 1,000-step drift test, `Watchlist`/`Holding`/`Wallet` models, `MarketDataFeed` telemetry & history, `StorageService` corruption recovery, `InputSanitizer` & `AsyncMutex`.
+- `test/providers/` — Multi-watchlist reordering/duplication/persistence, market filters, realized P&L accounting, quote-drift rejection, and dynamic P&L crossover sorting.
+- `test/performance/` — **Rebuild-isolation verification** (proving ticking 1 stock rebuilds only that row and skips unheld portfolio math) + 600+ update stress test.
+- `test/widgets/` — `PriceFlash` color/direction, `SparklinePainter`, Light/Dark theme persistence, responsive breakpoints, swipe-undo, quick-qty chips, and order receipts.
+- `test/integration/` — Full multi-screen user journey including simulated app restart and demo account reset.
 
-## Key Implementation Details
-
-### Market Data Feed
-- Singleton `MarketDataFeed` class emits price ticks for all 10 stocks
-- Uses `StreamController.broadcast()` for multi-listener support
-- Random walk price generation with slight upward bias
-- Configurable tick interval for stress testing
-- Single source of truth - all screens consume from same stream
-
-### State Management
-- Riverpod `StateNotifierProvider` for complex state (watchlists, wallet, holdings, orders)
-- `StateProvider` for simple values (current prices, tick interval)
-- `StreamProvider` for price stream
-- `Provider.family` for per-symbol price access
-
-### Persistence
-- `StorageService` wraps SharedPreferences
-- JSON serialization for all models
-- Auto-save on every state change
-- Load on app startup with sensible defaults
-
-### Performance Optimizations
-- `PriceFlash` widget only rebuilds on price changes
-- Holdings update prices in batch via `updatePrices()`
-- `ReorderableListView` for efficient drag-reorder
-- Minimal rebuilds via Riverpod's fine-grained dependency tracking
-
-## Screenshots
-
-*(Add screenshots here after running the app)*
-
-## Testing
-
-Run unit tests:
+Run static analysis and all tests:
 ```bash
-flutter test
+flutter analyze --fatal-infos
+flutter test --coverage
 ```
-
-## License
-
-MIT License - feel free to use for learning or as a starting point for your own trading app.
-
-## Assignment Compliance
-
-This implementation satisfies all requirements from the assignment:
-
-✅ Feature 1: Watchlist (multiple lists, drag-reorder, persistence, live prices)  
-✅ Feature 2: Live Prices (10 stocks, flash on update, configurable tick rate, smooth under stress)  
-✅ Feature 3: Buy/Sell Ticket (validation, wallet/holdings checks, precise math, confirmation)  
-✅ Feature 4: Holdings (live P&L, sorting, aggregate summary, tap to trade)  
-✅ Clean, readable code with sensible architecture  
-✅ Correct realtime behavior under load  
-✅ Money/decimal handling with intl formatting  
-✅ Error and edge-case handling  
-✅ Thoughtful UI for dense data  
-✅ Clear commit history (to be established)  
-✅ Public GitHub repo with source  
-✅ README.md with run instructions  
-✅ Walkthrough video (to be recorded)  
