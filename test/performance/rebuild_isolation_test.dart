@@ -147,7 +147,14 @@ void main() {
       }
 
       // Scroll during rapid updates
-      await tester.fling(find.byType(ListView), const Offset(0, -300), 1000);
+      await tester.scrollUntilVisible(
+        find.text('AXISBANK'),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('live-prices-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('AXISBANK'), findsOneWidget);

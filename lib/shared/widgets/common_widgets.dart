@@ -418,3 +418,307 @@ class ThemeToggleButton extends ConsumerWidget {
     );
   }
 }
+
+/// Compact ticker monogram badge for trading rows.
+class StockBadge extends StatelessWidget {
+  final String symbol;
+  final bool isUp;
+
+  const StockBadge({
+    super.key,
+    required this.symbol,
+    required this.isUp,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
+    final label = symbol.length >= 2 ? symbol.substring(0, 2) : symbol;
+
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accent.withValues(alpha: 0.20),
+            accent.withValues(alpha: 0.06),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: accent,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+}
+
+/// Pill-shaped price change badge with directional indicator and tabular figures.
+class ChangePillBadge extends StatelessWidget {
+  final double change;
+  final double changePercent;
+  final bool compact;
+
+  const ChangePillBadge({
+    super.key,
+    required this.change,
+    required this.changePercent,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isUp = change >= 0;
+    final color = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
+    final arrow = isUp ? '▲' : '▼';
+    final changeStr = '${isUp ? '+' : ''}${change.toStringAsFixed(2)}';
+    final pctStr = '${changePercent.asPercent}%';
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 8,
+        vertical: compact ? 2 : 3,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 0.8),
+      ),
+      child: Text(
+        compact ? '$arrow $pctStr' : '$changeStr ($pctStr)',
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w600,
+          fontSize: compact ? 11 : 11.5,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+/// Intraday Day-Low to Day-High visual range bar with current LTP indicator.
+class RangeBar extends StatelessWidget {
+  final double low;
+  final double high;
+  final double current;
+  final Color color;
+
+  const RangeBar({
+    super.key,
+    required this.low,
+    required this.high,
+    required this.current,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final span = high - low;
+    final ratio = span <= 0 ? 0.5 : ((current - low) / span).clamp(0.0, 1.0);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final dotX = (width - 6) * ratio;
+        return SizedBox(
+          height: 8,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Container(
+                height: 3,
+                width: width,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Container(
+                height: 3,
+                width: (dotX + 3).clamp(0.0, width),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Positioned(
+                left: dotX,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Pulsing status badge for Live / Stress / Paused market feed indicator.
+class LiveFeedStatusDot extends StatefulWidget {
+  final bool isRunning;
+  final bool isStress;
+
+  const LiveFeedStatusDot({
+    super.key,
+    required this.isRunning,
+    this.isStress = false,
+  });
+
+  @override
+  State<LiveFeedStatusDot> createState() => _LiveFeedStatusDotState();
+}
+
+class _LiveFeedStatusDotState extends State<LiveFeedStatusDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    if (widget.isRunning) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveFeedStatusDot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isRunning && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    } else if (!widget.isRunning && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = !widget.isRunning
+        ? Theme.of(context).hintColor
+        : (widget.isStress ? AppTheme.accentOrange : AppTheme.primaryGreen);
+    final label = !widget.isRunning
+        ? 'PAUSED'
+        : (widget.isStress ? 'STRESS' : 'LIVE');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final scale =
+                  widget.isRunning ? (0.75 + _controller.value * 0.35) : 1.0;
+              return Transform.scale(
+                scale: scale,
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sticky tabular column header strip for dense market lists.
+class TradingColumnHeader extends StatelessWidget {
+  final String leftLabel;
+  final String? centerLabel;
+  final String rightLabel;
+
+  const TradingColumnHeader({
+    super.key,
+    required this.leftLabel,
+    this.centerLabel,
+    required this.rightLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+      fontSize: 10.5,
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.65),
+        border: Border(
+          bottom: BorderSide(color: theme.dividerColor, width: 0.8),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(flex: 3, child: Text(leftLabel, style: labelStyle)),
+          if (centerLabel != null)
+            Expanded(
+              flex: 2,
+              child: Text(centerLabel!,
+                  style: labelStyle, textAlign: TextAlign.center),
+            ),
+          Expanded(
+            flex: 3,
+            child: Text(rightLabel, style: labelStyle, textAlign: TextAlign.right),
+          ),
+        ],
+      ),
+    );
+  }
+}

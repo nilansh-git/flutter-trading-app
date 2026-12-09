@@ -140,6 +140,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text(AppConstants.stockSymbols.last),
       200,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('live-prices-list')),
+        matching: find.byType(Scrollable),
+      ),
     );
     expect(find.text('AXISBANK'), findsOneWidget);
 

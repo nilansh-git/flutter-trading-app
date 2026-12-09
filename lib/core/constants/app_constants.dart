@@ -30,6 +30,34 @@ class AppConstants {
     'AXISBANK': 1050.00,
   };
 
+  /// Display company names for dense trading rows
+  static const Map<String, String> stockNames = {
+    'RELIANCE': 'Reliance Industries',
+    'TCS': 'Tata Consultancy',
+    'INFY': 'Infosys Ltd',
+    'HDFCBANK': 'HDFC Bank',
+    'ICICIBANK': 'ICICI Bank',
+    'SBIN': 'State Bank of India',
+    'ITC': 'ITC Limited',
+    'LT': 'Larsen & Toubro',
+    'BHARTIARTL': 'Bharti Airtel',
+    'AXISBANK': 'Axis Bank',
+  };
+
+  /// Sector tags per stock
+  static const Map<String, String> stockSectors = {
+    'RELIANCE': 'Energy',
+    'TCS': 'IT Services',
+    'INFY': 'IT Services',
+    'HDFCBANK': 'Banking',
+    'ICICIBANK': 'Banking',
+    'SBIN': 'Banking',
+    'ITC': 'FMCG',
+    'LT': 'Infra',
+    'BHARTIARTL': 'Telecom',
+    'AXISBANK': 'Banking',
+  };
+
   /// Default tick interval in milliseconds
   static const int defaultTickIntervalMs = 500;
 

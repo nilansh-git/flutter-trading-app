@@ -194,6 +194,62 @@ class WatchlistsNotifier extends StateNotifier<List<Watchlist>> {
         .toList();
     await _saveWatchlists();
   }
+
+  /// Inserts a stock at [index] (used by swipe-to-remove Undo).
+  Future<void> insertStockAt(
+      String watchlistId, String symbol, int index) async {
+    state = state.map((w) {
+      if (w.id != watchlistId || w.stockSymbols.contains(symbol)) return w;
+      final list = List<String>.from(w.stockSymbols);
+      final clampedIndex = index.clamp(0, list.length);
+      list.insert(clampedIndex, symbol);
+      return w.copyWith(stockSymbols: list);
+    }).toList();
+    await _saveWatchlists();
+  }
+
+  /// Reorders the watchlists list itself and persists order.
+  Future<void> reorderWatchlists(int oldIndex, int newIndex,
+      {bool adjusted = false}) async {
+    if (oldIndex < 0 || oldIndex >= state.length) return;
+    final maxNew = adjusted ? state.length - 1 : state.length;
+    if (newIndex < 0 || newIndex > maxNew) return;
+
+    var targetIndex = newIndex;
+    if (!adjusted && oldIndex < targetIndex) {
+      targetIndex -= 1;
+    }
+    if (targetIndex == oldIndex) return;
+
+    final list = List<Watchlist>.from(state);
+    final moved = list.removeAt(oldIndex);
+    list.insert(targetIndex, moved);
+    state = list;
+    await _saveWatchlists();
+  }
+
+  /// Duplicates an existing watchlist with a unique sanitized name.
+  Future<Watchlist?> duplicateWatchlist(String id) async {
+    final source = state.where((w) => w.id == id).firstOrNull;
+    if (source == null) return null;
+
+    var candidate = InputSanitizer.sanitizeWatchlistName('${source.name} Copy');
+    var suffix = 2;
+    while (state.any(
+        (w) => w.name.trim().toLowerCase() == candidate.toLowerCase())) {
+      candidate =
+          InputSanitizer.sanitizeWatchlistName('${source.name} $suffix');
+      suffix++;
+    }
+
+    final copy = Watchlist(
+      name: candidate,
+      stockSymbols: List<String>.from(source.stockSymbols),
+    );
+    state = [...state, copy];
+    await _saveWatchlists();
+    return copy;
+  }
 }
 
 final watchlistsProvider =
@@ -466,6 +522,148 @@ final holdingsSummaryProvider = Provider<HoldingsSummary>((ref) {
     totalInvestedPaise: investedPaise,
     totalCurrentValuePaise: currentPaise,
   );
+});
+
+// ========== Live Market Filter, Sort & Pulse ==========
+
+enum MarketFilter {
+  all('All'),
+  gainers('Gainers'),
+  losers('Losers');
+
+  final String label;
+  const MarketFilter(this.label);
+}
+
+enum MarketSort {
+  symbolDefault('Default'),
+  topGainers('Top Gainers'),
+  topLosers('Top Losers'),
+  alphabetical('Symbol (A-Z)'),
+  priceDesc('Price (High-Low)');
+
+  final String label;
+  const MarketSort(this.label);
+}
+
+final marketFilterProvider = StateProvider<MarketFilter>((ref) {
+  return MarketFilter.all;
+});
+
+final marketSortProvider = StateProvider<MarketSort>((ref) {
+  return MarketSort.symbolDefault;
+});
+
+final marketSearchQueryProvider = StateProvider<String>((ref) => '');
+
+class MarketPulse {
+  final int advancers;
+  final int decliners;
+  final double avgChangePercent;
+
+  const MarketPulse({
+    required this.advancers,
+    required this.decliners,
+    required this.avgChangePercent,
+  });
+
+  int get total => advancers + decliners;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MarketPulse &&
+          advancers == other.advancers &&
+          decliners == other.decliners &&
+          avgChangePercent == other.avgChangePercent;
+
+  @override
+  int get hashCode => Object.hash(advancers, decliners, avgChangePercent);
+}
+
+final marketPulseProvider = Provider<MarketPulse>((ref) {
+  final prices = ref.watch(currentPricesProvider);
+  if (prices.isEmpty) {
+    return const MarketPulse(advancers: 0, decliners: 0, avgChangePercent: 0);
+  }
+  var adv = 0;
+  var dec = 0;
+  var sumPct = 0.0;
+  for (final stock in prices.values) {
+    if (stock.change >= 0) {
+      adv++;
+    } else {
+      dec++;
+    }
+    sumPct += stock.changePercent;
+  }
+  return MarketPulse(
+    advancers: adv,
+    decliners: dec,
+    avgChangePercent: sumPct / prices.length,
+  );
+});
+
+final filteredMarketSymbolsProvider = Provider<SymbolOrder>((ref) {
+  final filter = ref.watch(marketFilterProvider);
+  final sort = ref.watch(marketSortProvider);
+  final query = ref.watch(marketSearchQueryProvider).trim().toLowerCase();
+
+  Iterable<String> base = AppConstants.stockSymbols;
+  if (query.isNotEmpty) {
+    base = base.where((s) {
+      final name = (AppConstants.stockNames[s] ?? '').toLowerCase();
+      final sector = (AppConstants.stockSectors[s] ?? '').toLowerCase();
+      return s.toLowerCase().contains(query) ||
+          name.contains(query) ||
+          sector.contains(query);
+    });
+  }
+
+  // Only watch prices when filtering/sorting by live market movement
+  if (filter == MarketFilter.all &&
+      (sort == MarketSort.symbolDefault || sort == MarketSort.alphabetical)) {
+    final list = base.toList();
+    if (sort == MarketSort.alphabetical) {
+      list.sort();
+    }
+    return SymbolOrder(list);
+  }
+
+  final prices = ref.watch(currentPricesProvider);
+  final symbols = base.where((s) {
+    final stock = prices[s];
+    if (stock == null) return filter == MarketFilter.all;
+    switch (filter) {
+      case MarketFilter.all:
+        return true;
+      case MarketFilter.gainers:
+        return stock.change > 0;
+      case MarketFilter.losers:
+        return stock.change < 0;
+    }
+  }).toList();
+
+  symbols.sort((a, b) {
+    final sa = prices[a];
+    final sb = prices[b];
+    switch (sort) {
+      case MarketSort.symbolDefault:
+        return AppConstants.stockSymbols
+            .indexOf(a)
+            .compareTo(AppConstants.stockSymbols.indexOf(b));
+      case MarketSort.alphabetical:
+        return a.compareTo(b);
+      case MarketSort.topGainers:
+        return (sb?.changePercent ?? 0).compareTo(sa?.changePercent ?? 0);
+      case MarketSort.topLosers:
+        return (sa?.changePercent ?? 0).compareTo(sb?.changePercent ?? 0);
+      case MarketSort.priceDesc:
+        return (sb?.lastPrice ?? 0).compareTo(sa?.lastPrice ?? 0);
+    }
+  });
+
+  return SymbolOrder(symbols);
 });
 
 // ========== Tick Interval & Theme Settings ==========

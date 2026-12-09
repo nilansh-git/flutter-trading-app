@@ -1,11 +1,13 @@
 import 'dart:math';
 import '../utils/money_utils.dart';
 
-/// Represents a stock with its current market data.
+/// Represents a stock with its current market data and intraday range.
 class Stock {
   final String symbol;
   final double lastPrice;
   final double previousClose;
+  final double dayHigh;
+  final double dayLow;
   final DateTime lastUpdated;
   final int tickDirection; // 1 = up, -1 = down, 0 = initial/unchanged
   final int tickVersion;
@@ -17,10 +19,14 @@ class Stock {
     required this.symbol,
     required this.lastPrice,
     required this.previousClose,
+    double? dayHigh,
+    double? dayLow,
     required this.lastUpdated,
     this.tickDirection = 0,
     this.tickVersion = 0,
-  })  : change = ((lastPrice * 100) - (previousClose * 100)) / 100,
+  })  : dayHigh = dayHigh ?? lastPrice,
+        dayLow = dayLow ?? lastPrice,
+        change = ((lastPrice * 100) - (previousClose * 100)) / 100,
         changePercent = previousClose != 0
             ? ((lastPrice - previousClose) / previousClose) * 100
             : 0,
@@ -43,6 +49,8 @@ class Stock {
       symbol: symbol,
       lastPrice: nextPrice,
       previousClose: previousClose,
+      dayHigh: max(dayHigh, nextPrice),
+      dayLow: min(dayLow, nextPrice),
       lastUpdated: lastUpdated ?? DateTime.now(),
       tickDirection: nextDirection,
       tickVersion: tickVersion ?? this.tickVersion,
@@ -51,17 +59,15 @@ class Stock {
 
   /// Generate a random price tick for mock data using [random] and [volatility].
   Stock generateTick(Random random, {double volatility = 0.008}) {
-    // Random walk bounded within +/- volatility around lastPrice, rounded to paise
     final deltaFraction = (random.nextDouble() * 2 - 1) * volatility;
     var nextPaise = MoneyUtils.toPaise(lastPrice * (1 + deltaFraction));
     final currentPaise = MoneyUtils.toPaise(lastPrice);
 
-    // Ensure non-zero move of at least 1 paisa when random walk rounds to same paisa
     if (nextPaise == currentPaise) {
       nextPaise += random.nextBool() ? 1 : -1;
     }
     if (nextPaise < 100) {
-      nextPaise = 100; // Minimum ₹1.00
+      nextPaise = 100;
     }
 
     final newPrice = MoneyUtils.fromPaise(nextPaise);
@@ -72,6 +78,8 @@ class Stock {
       symbol: symbol,
       lastPrice: newPrice,
       previousClose: previousClose,
+      dayHigh: max(dayHigh, newPrice),
+      dayLow: min(dayLow, newPrice),
       lastUpdated: DateTime.now(),
       tickDirection: direction,
       tickVersion: tickVersion + 1,
@@ -90,6 +98,8 @@ class Stock {
           symbol == other.symbol &&
           lastPrice == other.lastPrice &&
           previousClose == other.previousClose &&
+          dayHigh == other.dayHigh &&
+          dayLow == other.dayLow &&
           tickDirection == other.tickDirection &&
           tickVersion == other.tickVersion;
 
@@ -98,6 +108,8 @@ class Stock {
         symbol,
         lastPrice,
         previousClose,
+        dayHigh,
+        dayLow,
         tickDirection,
         tickVersion,
       );

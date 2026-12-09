@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/models/watchlist.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/utils/input_sanitizer.dart';
+import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
 import '../../buy_sell_ticket/views/buy_sell_ticket_screen.dart';
 import '../widgets/add_stock_dialog.dart';
+import '../widgets/manage_watchlists_sheet.dart';
 import '../widgets/watchlist_header.dart';
 import '../widgets/watchlist_tile.dart';
 
@@ -19,6 +22,14 @@ class WatchlistScreen extends ConsumerStatefulWidget {
 
 class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
   String? _selectedWatchlistId;
+  String _searchQuery = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +62,16 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                   _handleMenuAction(action, selectedWatchlist!.id),
               itemBuilder: (context) => const [
                 PopupMenuItem(
+                  value: 'manage',
+                  child: Row(
+                    children: [
+                      Icon(Icons.reorder, size: 20),
+                      SizedBox(width: 8),
+                      Text('Manage & Reorder'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
                   value: 'rename',
                   child: Row(
                     children: [
@@ -61,12 +82,23 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                   ),
                 ),
                 PopupMenuItem(
+                  value: 'duplicate',
+                  child: Row(
+                    children: [
+                      Icon(Icons.copy, size: 20),
+                      SizedBox(width: 8),
+                      Text('Duplicate'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete, size: 20, color: Colors.red),
+                      Icon(Icons.delete, size: 20, color: AppTheme.primaryRed),
                       SizedBox(width: 8),
-                      Text('Delete', style: TextStyle(color: Colors.red)),
+                      Text('Delete',
+                          style: TextStyle(color: AppTheme.primaryRed)),
                     ],
                   ),
                 ),
@@ -76,17 +108,22 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
         bottom: WatchlistHeader(
           watchlists: watchlists,
           selectedWatchlistId: _selectedWatchlistId,
-          onSelect: (id) => setState(() => _selectedWatchlistId = id),
+          onSelect: (id) {
+            AppHaptics.selection();
+            setState(() => _selectedWatchlistId = id);
+          },
+          onManage: _showManageWatchlistsSheet,
         ),
       ),
       body: selectedWatchlist == null
           ? _buildEmptyState()
           : _buildWatchlistContent(selectedWatchlist),
       floatingActionButton: selectedWatchlist != null
-          ? FloatingActionButton(
+          ? FloatingActionButton.extended(
               onPressed: () => _showAddStockDialog(selectedWatchlist!.id),
               tooltip: 'Add Stock',
-              child: const Icon(Icons.add),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Stock'),
             )
           : null,
     );
@@ -96,7 +133,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
     return EmptyStateWidget(
       icon: Icons.star_border,
       title: 'No Watchlists Yet',
-      subtitle: 'Create your first watchlist to start tracking stocks',
+      subtitle: 'Create your first watchlist to start tracking live stocks',
       action: ElevatedButton.icon(
         onPressed: _showCreateWatchlistDialog,
         icon: const Icon(Icons.add),
@@ -110,7 +147,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       return EmptyStateWidget(
         icon: Icons.search_off,
         title: 'Watchlist is Empty',
-        subtitle: 'Add stocks to start tracking live prices',
+        subtitle: 'Add stocks to start tracking live prices & trends',
         action: ElevatedButton.icon(
           onPressed: () => _showAddStockDialog(watchlist.id),
           icon: const Icon(Icons.add),
@@ -119,38 +156,191 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       );
     }
 
-    return ReorderableListView.builder(
-      buildDefaultDragHandles: false,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: watchlist.stockSymbols.length,
-      itemBuilder: (context, index) {
-        final symbol = watchlist.stockSymbols[index];
+    final isFiltering = _searchQuery.trim().isNotEmpty;
+    final filteredSymbols = isFiltering
+        ? watchlist.stockSymbols.where((s) {
+            final q = _searchQuery.trim().toLowerCase();
+            final name = (AppConstants.stockNames[s] ?? '').toLowerCase();
+            return s.toLowerCase().contains(q) || name.contains(q);
+          }).toList()
+        : watchlist.stockSymbols;
 
-        return WatchlistTile(
-          key: ValueKey('watchlist-${watchlist.id}-$symbol'),
-          symbol: symbol,
-          onTap: () => _navigateToBuySell(symbol),
-          onRemove: () => _removeStock(watchlist.id, symbol),
-          dragHandle: ReorderableDragStartListener(
-            index: index,
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Icon(Icons.drag_indicator,
-                  color: Theme.of(context).hintColor),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          child: TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Filter ${watchlist.name}...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+        ),
+        if (isFiltering)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              'Clear filter to drag-reorder stocks',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-        );
-      },
-      onReorderItem: (oldIndex, newIndex) {
-        AppHaptics.light();
-        ref.read(watchlistsProvider.notifier).reorderStocks(
-              watchlist.id,
-              oldIndex,
-              newIndex,
-              adjusted: true,
-            );
-      },
-      footer: const SizedBox(height: 88),
+        const TradingColumnHeader(
+          leftLabel: 'SYMBOL',
+          centerLabel: 'TREND',
+          rightLabel: 'LTP / CHG',
+        ),
+        Expanded(
+          child: filteredSymbols.isEmpty
+              ? EmptyStateWidget(
+                  icon: Icons.filter_alt_off,
+                  title: 'No Matching Stocks',
+                  subtitle: 'No stocks in "${watchlist.name}" match "$_searchQuery"',
+                )
+              : isFiltering
+                  ? ListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: filteredSymbols.length,
+                      itemBuilder: (context, index) {
+                        final symbol = filteredSymbols[index];
+                        return _buildDismissibleTile(
+                          watchlist: watchlist,
+                          symbol: symbol,
+                          originalIndex:
+                              watchlist.stockSymbols.indexOf(symbol),
+                          showDragHandle: false,
+                        );
+                      },
+                    )
+                  : ReorderableListView.builder(
+                      buildDefaultDragHandles: false,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: filteredSymbols.length,
+                      itemBuilder: (context, index) {
+                        final symbol = filteredSymbols[index];
+                        return _buildDismissibleTile(
+                          watchlist: watchlist,
+                          symbol: symbol,
+                          originalIndex: index,
+                          showDragHandle: true,
+                        );
+                      },
+                      onReorderItem: (oldIndex, newIndex) {
+                        AppHaptics.light();
+                        ref.read(watchlistsProvider.notifier).reorderStocks(
+                              watchlist.id,
+                              oldIndex,
+                              newIndex,
+                              adjusted: true,
+                            );
+                      },
+                      footer: const SizedBox(height: 88),
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDismissibleTile({
+    required Watchlist watchlist,
+    required String symbol,
+    required int originalIndex,
+    required bool showDragHandle,
+  }) {
+    return Dismissible(
+      key: ValueKey('watchlist-${watchlist.id}-$symbol'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: AppTheme.primaryRed.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        alignment: Alignment.centerRight,
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Remove',
+              style:
+                  TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(width: 8),
+            Icon(Icons.delete_outline, color: Colors.white),
+          ],
+        ),
+      ),
+      onDismissed: (_) => _removeStockWithUndo(watchlist.id, symbol, originalIndex),
+      child: WatchlistTile(
+        symbol: symbol,
+        onTap: () => _navigateToBuySell(symbol),
+        onRemove: () =>
+            _removeStockWithUndo(watchlist.id, symbol, originalIndex),
+        dragHandle: showDragHandle
+            ? ReorderableDragStartListener(
+                index: originalIndex,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(Icons.drag_indicator,
+                      size: 20, color: Theme.of(context).hintColor),
+                ),
+              )
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _removeStockWithUndo(
+      String watchlistId, String symbol, int index) async {
+    AppHaptics.light();
+    await ref
+        .read(watchlistsProvider.notifier)
+        .removeStockFromWatchlist(watchlistId, symbol);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('$symbol removed from watchlist'),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            ref
+                .read(watchlistsProvider.notifier)
+                .insertStockAt(watchlistId, symbol, index);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showManageWatchlistsSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => ManageWatchlistsSheet(
+        selectedWatchlistId: _selectedWatchlistId,
+        onSelectedChange: (id) {
+          if (mounted) {
+            setState(() => _selectedWatchlistId = id);
+          }
+        },
+      ),
     );
   }
 
@@ -187,12 +377,6 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
     );
   }
 
-  void _removeStock(String watchlistId, String symbol) {
-    ref
-        .read(watchlistsProvider.notifier)
-        .removeStockFromWatchlist(watchlistId, symbol);
-  }
-
   void _navigateToBuySell(String symbol) {
     Navigator.push(
       context,
@@ -204,8 +388,21 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
 
   void _handleMenuAction(String action, String watchlistId) {
     switch (action) {
+      case 'manage':
+        _showManageWatchlistsSheet();
+        break;
       case 'rename':
         _showRenameDialog(watchlistId);
+        break;
+      case 'duplicate':
+        ref
+            .read(watchlistsProvider.notifier)
+            .duplicateWatchlist(watchlistId)
+            .then((copy) {
+          if (copy != null && mounted) {
+            setState(() => _selectedWatchlistId = copy.id);
+          }
+        });
         break;
       case 'delete':
         _confirmDelete(watchlistId);
