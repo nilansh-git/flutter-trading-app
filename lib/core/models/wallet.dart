@@ -14,9 +14,18 @@ class Wallet {
     required double balance,
     required double initialBalance,
   }) {
+    final bal = MoneyUtils.toPaise(balance);
+    final initBal = MoneyUtils.toPaise(initialBalance);
+    if (bal < 0) {
+      throw ArgumentError.value(balance, 'balance', 'Balance cannot be negative');
+    }
+    if (initBal <= 0) {
+      throw ArgumentError.value(
+          initialBalance, 'initialBalance', 'Initial balance must be positive');
+    }
     return Wallet._(
-      balancePaise: MoneyUtils.toPaise(balance),
-      initialBalancePaise: MoneyUtils.toPaise(initialBalance),
+      balancePaise: bal,
+      initialBalancePaise: initBal,
     );
   }
 
@@ -29,14 +38,26 @@ class Wallet {
       : 0;
 
   Wallet copyWith({double? balance}) {
+    final nextPaise =
+        balance != null ? MoneyUtils.toPaise(balance) : balancePaise;
+    if (nextPaise < 0) {
+      throw ArgumentError.value(balance, 'balance', 'Balance cannot be negative');
+    }
     return Wallet._(
-      balancePaise: balance != null ? MoneyUtils.toPaise(balance) : balancePaise,
+      balancePaise: nextPaise,
       initialBalancePaise: initialBalancePaise,
     );
   }
 
   Wallet deduct(double amount) {
     final amountPaise = MoneyUtils.toPaise(amount);
+    if (amountPaise <= 0) {
+      throw ArgumentError.value(
+          amount, 'amount', 'Deduction amount must be positive');
+    }
+    if (amountPaise > balancePaise) {
+      throw StateError('Insufficient wallet balance');
+    }
     return Wallet._(
       balancePaise: balancePaise - amountPaise,
       initialBalancePaise: initialBalancePaise,
@@ -45,14 +66,20 @@ class Wallet {
 
   Wallet add(double amount) {
     final amountPaise = MoneyUtils.toPaise(amount);
+    if (amountPaise <= 0) {
+      throw ArgumentError.value(
+          amount, 'amount', 'Credit amount must be positive');
+    }
     return Wallet._(
       balancePaise: balancePaise + amountPaise,
       initialBalancePaise: initialBalancePaise,
     );
   }
 
-  bool hasSufficientBalance(double amount) =>
-      balancePaise >= MoneyUtils.toPaise(amount);
+  bool hasSufficientBalance(double amount) {
+    final amountPaise = MoneyUtils.toPaise(amount);
+    return amountPaise > 0 && balancePaise >= amountPaise;
+  }
 
   Map<String, dynamic> toJson() => {
         'balancePaise': balancePaise,
@@ -63,9 +90,14 @@ class Wallet {
 
   factory Wallet.fromJson(Map<String, dynamic> json) {
     if (json['balancePaise'] != null && json['initialBalancePaise'] != null) {
+      final bal = (json['balancePaise'] as num).toInt();
+      final initBal = (json['initialBalancePaise'] as num).toInt();
+      if (bal < 0 || initBal <= 0) {
+        throw const FormatException('Invalid negative or zero wallet balance');
+      }
       return Wallet._(
-        balancePaise: (json['balancePaise'] as num).toInt(),
-        initialBalancePaise: (json['initialBalancePaise'] as num).toInt(),
+        balancePaise: bal,
+        initialBalancePaise: initBal,
       );
     }
     return Wallet(

@@ -6,6 +6,7 @@ import '../models/order.dart';
 import '../models/wallet.dart';
 import '../models/watchlist.dart';
 import '../utils/input_sanitizer.dart';
+import '../utils/money_utils.dart';
 
 /// Service for persisting app data using SharedPreferences with schema
 /// validation and corruption recovery.
@@ -170,8 +171,16 @@ class StorageService {
           if (!AppConstants.validSymbolSet.contains(order.symbol) ||
               order.quantity <= 0 ||
               order.quantity > AppConstants.maxOrderQuantity ||
+              !order.price.isFinite ||
               order.price <= 0 ||
+              !order.value.isFinite ||
               order.value <= 0) {
+            repaired = true;
+            continue;
+          }
+          final expectedPaise =
+              MoneyUtils.toPaise(order.price) * order.quantity;
+          if (MoneyUtils.toPaise(order.value) != expectedPaise) {
             repaired = true;
             continue;
           }

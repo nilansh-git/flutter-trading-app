@@ -276,6 +276,7 @@ class WalletNotifier extends StateNotifier<Wallet> {
 
   /// Deducts amount from wallet (buy order).
   Future<bool> deduct(double amount) async {
+    if (!amount.isFinite || amount <= 0) return false;
     if (!state.hasSufficientBalance(amount)) return false;
     state = state.deduct(amount);
     await _saveWallet();
@@ -284,6 +285,9 @@ class WalletNotifier extends StateNotifier<Wallet> {
 
   /// Adds amount to wallet (sell order).
   Future<void> add(double amount) async {
+    if (!amount.isFinite || amount <= 0) {
+      throw ArgumentError.value(amount, 'amount', 'Credit must be positive');
+    }
     state = state.add(amount);
     await _saveWallet();
   }
@@ -378,8 +382,13 @@ class HoldingsNotifier extends StateNotifier<Map<String, Holding>> {
   /// Sells stock - reduces quantity or removes holding if zero.
   /// Returns the exact cost basis (in paise) of the sold shares.
   Future<int> sell(String symbol, int quantity) async {
+    if (quantity <= 0) {
+      throw ArgumentError.value(quantity, 'quantity', 'Sell qty must be > 0');
+    }
     final existing = state[symbol];
-    if (existing == null) return 0;
+    if (existing == null || quantity > existing.quantity) {
+      throw StateError('Insufficient holding quantity for $symbol');
+    }
 
     final newHolding = existing.removeQuantity(quantity);
     final soldCostBasisPaise =

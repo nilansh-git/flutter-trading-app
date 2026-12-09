@@ -20,7 +20,13 @@ class Holding {
     required double buyPrice,
     double? lastPrice,
   }) {
+    if (quantity <= 0) {
+      throw ArgumentError.value(quantity, 'quantity', 'Must be positive');
+    }
     final unitPaise = MoneyUtils.toPaise(buyPrice);
+    if (unitPaise <= 0) {
+      throw ArgumentError.value(buyPrice, 'buyPrice', 'Must be positive');
+    }
     return Holding(
       symbol: symbol,
       quantity: quantity,
@@ -60,7 +66,15 @@ class Holding {
   }
 
   Holding addQuantity(int additionalQuantity, double buyPrice) {
-    final addedPaise = MoneyUtils.toPaise(buyPrice) * additionalQuantity;
+    if (additionalQuantity <= 0) {
+      throw ArgumentError.value(
+          additionalQuantity, 'additionalQuantity', 'Must be positive');
+    }
+    final unitPaise = MoneyUtils.toPaise(buyPrice);
+    if (unitPaise <= 0) {
+      throw ArgumentError.value(buyPrice, 'buyPrice', 'Must be positive');
+    }
+    final addedPaise = unitPaise * additionalQuantity;
     return Holding(
       symbol: symbol,
       quantity: quantity + additionalQuantity,
@@ -70,8 +84,11 @@ class Holding {
   }
 
   Holding removeQuantity(int sellQuantity) {
+    if (sellQuantity <= 0 || sellQuantity > quantity) {
+      throw RangeError.range(sellQuantity, 1, quantity, 'sellQuantity');
+    }
     final newQuantity = quantity - sellQuantity;
-    if (newQuantity <= 0) {
+    if (newQuantity == 0) {
       return Holding(
         symbol: symbol,
         quantity: 0,
