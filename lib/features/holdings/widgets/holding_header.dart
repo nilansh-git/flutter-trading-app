@@ -91,28 +91,29 @@ class HoldingsSortBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentSort = ref.watch(holdingsSortProvider);
+    final theme = Theme.of(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: const BoxDecoration(
-        color: AppTheme.surfaceColor,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
         border: Border(
-          top: BorderSide(color: AppTheme.borderColor, width: 0.5),
-          bottom: BorderSide(color: AppTheme.borderColor, width: 0.5),
+          top: BorderSide(color: theme.dividerColor, width: 0.5),
+          bottom: BorderSide(color: theme.dividerColor, width: 0.5),
         ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
+          Text(
             'Sort by',
             style: TextStyle(
-              color: AppTheme.textSecondary,
+              color: theme.textTheme.bodyMedium?.color,
               fontWeight: FontWeight.w500,
             ),
           ),
           DropdownButton<HoldingsSortOption>(
-            dropdownColor: AppTheme.surfaceColor,
+            dropdownColor: theme.colorScheme.surface,
             value: currentSort,
             underline: const SizedBox.shrink(),
             items: HoldingsSortOption.values

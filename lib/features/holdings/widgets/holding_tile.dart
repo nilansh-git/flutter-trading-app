@@ -31,8 +31,9 @@ class HoldingTile extends ConsumerWidget {
     final isProfit = pnlPaise >= 0;
     final color = isProfit ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    return RepaintBoundary(
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: InkWell(
         onTap: () {
           Navigator.push(
@@ -45,7 +46,7 @@ class HoldingTile extends ConsumerWidget {
         },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
               // Symbol & Qty/Avg
@@ -64,7 +65,6 @@ class HoldingTile extends ConsumerWidget {
                     Text(
                       'Qty: ${holding.quantity} • Avg: ${holding.averageCost.asCurrency}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                     ),
@@ -139,6 +139,7 @@ class HoldingTile extends ConsumerWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

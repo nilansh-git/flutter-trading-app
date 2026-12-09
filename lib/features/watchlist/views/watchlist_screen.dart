@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/watchlist.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../shared/theme/app_theme.dart';
+import '../../../core/utils/haptics.dart';
+import '../../../core/utils/input_sanitizer.dart';
 import '../../../shared/widgets/common_widgets.dart';
 import '../../buy_sell_ticket/views/buy_sell_ticket_screen.dart';
 import '../widgets/add_stock_dialog.dart';
@@ -38,6 +39,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       appBar: AppBar(
         title: const Text('Watchlist'),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: _showCreateWatchlistDialog,
@@ -131,14 +133,16 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
           onRemove: () => _removeStock(watchlist.id, symbol),
           dragHandle: ReorderableDragStartListener(
             index: index,
-            child: const Padding(
-              padding: EdgeInsets.all(8),
-              child: Icon(Icons.drag_indicator, color: AppTheme.textMuted),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(Icons.drag_indicator,
+                  color: Theme.of(context).hintColor),
             ),
           ),
         );
       },
       onReorderItem: (oldIndex, newIndex) {
+        AppHaptics.light();
         ref.read(watchlistsProvider.notifier).reorderStocks(
               watchlist.id,
               oldIndex,
@@ -151,23 +155,26 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
   }
 
   void _showCreateWatchlistDialog() {
+    final existingNames =
+        ref.read(watchlistsProvider).map((w) => w.name).toList();
     showInputDialog(
       context,
       title: 'Create Watchlist',
       hintText: 'Enter watchlist name',
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) {
-          return 'Please enter a name';
-        }
-        return null;
-      },
+      validator: (value) => InputSanitizer.validateWatchlistName(
+        value,
+        existingNames: existingNames,
+      ),
     ).then((name) async {
-      if (name != null && name.trim().isNotEmpty) {
-        final created = await ref
-            .read(watchlistsProvider.notifier)
-            .createWatchlist(name.trim());
-        if (mounted) {
-          setState(() => _selectedWatchlistId = created.id);
+      if (name != null) {
+        final clean = InputSanitizer.sanitizeWatchlistName(name);
+        if (clean.isNotEmpty) {
+          final created = await ref
+              .read(watchlistsProvider.notifier)
+              .createWatchlist(clean);
+          if (mounted) {
+            setState(() => _selectedWatchlistId = created.id);
+          }
         }
       }
     });
@@ -207,24 +214,27 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
   }
 
   void _showRenameDialog(String watchlistId) {
-    final watchlist =
-        ref.read(watchlistsProvider).firstWhere((w) => w.id == watchlistId);
+    final watchlists = ref.read(watchlistsProvider);
+    final watchlist = watchlists.firstWhere((w) => w.id == watchlistId);
+    final existingNames = watchlists.map((w) => w.name).toList();
     showInputDialog(
       context,
       title: 'Rename Watchlist',
       initialValue: watchlist.name,
       hintText: 'Enter new name',
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) {
-          return 'Please enter a name';
-        }
-        return null;
-      },
+      validator: (value) => InputSanitizer.validateWatchlistName(
+        value,
+        existingNames: existingNames,
+        currentName: watchlist.name,
+      ),
     ).then((name) {
-      if (name != null && name.trim().isNotEmpty) {
-        ref
-            .read(watchlistsProvider.notifier)
-            .renameWatchlist(watchlistId, name.trim());
+      if (name != null) {
+        final clean = InputSanitizer.sanitizeWatchlistName(name);
+        if (clean.isNotEmpty) {
+          ref
+              .read(watchlistsProvider.notifier)
+              .renameWatchlist(watchlistId, clean);
+        }
       }
     });
   }

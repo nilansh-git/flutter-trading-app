@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/models/order.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/utils/haptics.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
+import '../../../shared/widgets/sparkline.dart';
 
 class BuySellTicketScreen extends ConsumerStatefulWidget {
   final String? initialSymbol;
@@ -60,6 +62,9 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
     if (qty == null || qty <= 0) {
       return 'Quantity must be a positive whole number';
     }
+    if (qty > AppConstants.maxOrderQuantity) {
+      return 'Max ${AppConstants.maxOrderQuantity} shares per order';
+    }
 
     final stock = ref.read(stockPriceProvider(_selectedSymbol));
     if (stock == null) {
@@ -94,64 +99,74 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
     }
 
     final quantity = _parseWholeQuantity(_quantityController.text);
-    if (quantity == null || quantity <= 0) {
-      _setError('Quantity must be a positive whole number');
+    if (quantity == null ||
+        quantity <= 0 ||
+        quantity > AppConstants.maxOrderQuantity) {
+      _setError(
+          'Quantity must be between 1 and ${AppConstants.maxOrderQuantity}');
       return;
     }
 
     setState(() => _isSubmitting = true);
 
     try {
-      final stock = ref.read(stockPriceProvider(_selectedSymbol));
-      if (stock == null) {
-        _setError('Stock not found in market data');
-        return;
-      }
+      final order = await ref.read(orderExecutionMutexProvider).synchronized(
+        () async {
+          // Read directly from MarketDataFeed for exact latest tick at submit.
+          final stock =
+              ref.read(marketDataFeedProvider).getPrice(_selectedSymbol) ??
+                  ref.read(stockPriceProvider(_selectedSymbol));
+          if (stock == null) {
+            throw StateError('Stock not found in market data');
+          }
 
-      final price = stock.lastPrice;
-      final value = MoneyUtils.multiply(price, quantity);
+          final price = stock.lastPrice;
+          final value = MoneyUtils.multiply(price, quantity);
 
-      if (_side == OrderSide.buy) {
-        final wallet = ref.read(walletProvider);
-        if (!wallet.hasSufficientBalance(value)) {
-          _setError(
-              'Insufficient wallet balance. Need ${value.asCurrency}, available ${wallet.balance.asCurrency}');
-          return;
-        }
-        final success = await ref.read(walletProvider.notifier).deduct(value);
-        if (!success) {
-          _setError('Insufficient wallet balance');
-          return;
-        }
-        await ref
-            .read(holdingsProvider.notifier)
-            .buy(_selectedSymbol, quantity, price);
-      } else {
-        final holding = ref.read(holdingBySymbolProvider(_selectedSymbol));
-        if (holding == null || holding.quantity <= 0) {
-          _setError('You have no holdings in $_selectedSymbol to sell');
-          return;
-        }
-        if (quantity > holding.quantity) {
-          _setError(
-              'You only hold ${holding.quantity} shares of $_selectedSymbol');
-          return;
-        }
-        await ref
-            .read(holdingsProvider.notifier)
-            .sell(_selectedSymbol, quantity);
-        await ref.read(walletProvider.notifier).add(value);
-      }
+          if (_side == OrderSide.buy) {
+            final wallet = ref.read(walletProvider);
+            if (!wallet.hasSufficientBalance(value)) {
+              throw StateError(
+                  'Insufficient wallet balance. Need ${value.asCurrency}, available ${wallet.balance.asCurrency}');
+            }
+            final success =
+                await ref.read(walletProvider.notifier).deduct(value);
+            if (!success) {
+              throw StateError('Insufficient wallet balance');
+            }
+            await ref
+                .read(holdingsProvider.notifier)
+                .buy(_selectedSymbol, quantity, price);
+          } else {
+            final holding = ref.read(holdingBySymbolProvider(_selectedSymbol));
+            if (holding == null || holding.quantity <= 0) {
+              throw StateError(
+                  'You have no holdings in $_selectedSymbol to sell');
+            }
+            if (quantity > holding.quantity) {
+              throw StateError(
+                  'You only hold ${holding.quantity} shares of $_selectedSymbol');
+            }
+            await ref
+                .read(holdingsProvider.notifier)
+                .sell(_selectedSymbol, quantity);
+            await ref.read(walletProvider.notifier).add(value);
+          }
 
-      final order = Order(
-        symbol: _selectedSymbol,
-        side: _side,
-        quantity: quantity,
-        price: price,
-        value: value,
+          final createdOrder = Order(
+            symbol: _selectedSymbol,
+            side: _side,
+            quantity: quantity,
+            price: price,
+            value: value,
+          );
+
+          await ref.read(orderHistoryProvider.notifier).addOrder(createdOrder);
+          return createdOrder;
+        },
       );
 
-      await ref.read(orderHistoryProvider.notifier).addOrder(order);
+      AppHaptics.medium();
 
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -160,6 +175,8 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
           builder: (context) => OrderConfirmationScreen(order: order),
         ),
       );
+    } on StateError catch (e) {
+      _setError(e.message);
     } catch (e) {
       _setError('Order failed: $e');
     } finally {
@@ -177,6 +194,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
   @override
   Widget build(BuildContext context) {
     final stock = ref.watch(stockPriceProvider(_selectedSymbol));
+    final history = ref.watch(stockHistoryProvider(_selectedSymbol));
     final wallet = ref.watch(walletProvider);
     final holding = ref.watch(holdingBySymbolProvider(_selectedSymbol));
 
@@ -208,7 +226,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                   labelText: 'Stock Symbol',
                   prefixIcon: Icon(Icons.candlestick_chart),
                 ),
-                dropdownColor: AppTheme.surfaceColor,
+                dropdownColor: Theme.of(context).colorScheme.surface,
                 items: AppConstants.stockSymbols
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
@@ -264,7 +282,15 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                             const Text('—'),
                         ],
                       ),
-                      if (stock != null)
+                      if (stock != null) ...[
+                        Sparkline(
+                          points: history,
+                          color: stock.isUp
+                              ? AppTheme.primaryGreen
+                              : AppTheme.primaryRed,
+                          width: 72,
+                          height: 30,
+                        ),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -287,6 +313,7 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                             ),
                           ],
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -301,10 +328,13 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                       label: 'BUY',
                       selected: isBuy,
                       color: AppTheme.primaryGreen,
-                      onTap: () => setState(() {
-                        _side = OrderSide.buy;
-                        _errorMessage = null;
-                      }),
+                      onTap: () {
+                        AppHaptics.selection();
+                        setState(() {
+                          _side = OrderSide.buy;
+                          _errorMessage = null;
+                        });
+                      },
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -313,10 +343,13 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
                       label: 'SELL',
                       selected: !isBuy,
                       color: AppTheme.primaryRed,
-                      onTap: () => setState(() {
-                        _side = OrderSide.sell;
-                        _errorMessage = null;
-                      }),
+                      onTap: () {
+                        AppHaptics.selection();
+                        setState(() {
+                          _side = OrderSide.sell;
+                          _errorMessage = null;
+                        });
+                      },
                     ),
                   ),
                 ],
@@ -440,16 +473,17 @@ class _SideButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.18) : AppTheme.cardColor,
+          color: selected ? color.withValues(alpha: 0.18) : theme.cardColor,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? color : AppTheme.borderColor,
+            color: selected ? color : theme.dividerColor,
             width: selected ? 2 : 1,
           ),
         ),
@@ -457,7 +491,7 @@ class _SideButton extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? color : AppTheme.textSecondary,
+            color: selected ? color : theme.textTheme.bodyMedium?.color,
             fontWeight: FontWeight.w700,
             fontSize: 15,
           ),

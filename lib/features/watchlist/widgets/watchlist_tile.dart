@@ -25,8 +25,9 @@ class WatchlistTile extends ConsumerWidget {
     final isUp = stock?.isUp ?? true;
     final priceColor = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    return RepaintBoundary(
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -101,8 +102,8 @@ class WatchlistTile extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               IconButton(
-                icon: const Icon(Icons.close,
-                    size: 20, color: AppTheme.textMuted),
+                icon: Icon(Icons.close,
+                    size: 20, color: Theme.of(context).hintColor),
                 onPressed: onRemove,
                 tooltip: 'Remove',
                 padding: EdgeInsets.zero,
@@ -111,6 +112,7 @@ class WatchlistTile extends ConsumerWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

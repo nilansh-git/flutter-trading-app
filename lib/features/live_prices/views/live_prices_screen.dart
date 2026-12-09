@@ -4,6 +4,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
+import '../../../shared/widgets/sparkline.dart';
 import '../../buy_sell_ticket/views/buy_sell_ticket_screen.dart';
 
 class LivePricesScreen extends ConsumerStatefulWidget {
@@ -52,6 +53,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
             tooltip: 'Configure Tick Rate',
             onPressed: () => setState(() => _showControls = !_showControls),
           ),
+          const ThemeToggleButton(),
         ],
       ),
       body: Column(
@@ -60,6 +62,7 @@ class _LivePricesScreenState extends ConsumerState<LivePricesScreen> {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 8),
+              itemExtent: 92,
               itemCount: AppConstants.stockSymbols.length,
               itemBuilder: (context, index) {
                 final symbol = AppConstants.stockSymbols[index];
@@ -99,12 +102,13 @@ class _TickRateControlBar extends ConsumerWidget {
       ('Stress (50ms)', AppConstants.stressTickIntervalMs),
     ];
 
+    final theme = Theme.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: const BoxDecoration(
-        color: AppTheme.surfaceColor,
-        border: Border(bottom: BorderSide(color: AppTheme.borderColor)),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,23 +154,26 @@ class StockCard extends ConsumerWidget {
     if (stock == null) {
       return const SizedBox.shrink();
     }
+    final history = ref.watch(stockHistoryProvider(symbol));
 
     final isUp = stock.isUp;
     final priceColor = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    return RepaintBoundary(
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
               Expanded(
                 flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
                       symbol,
@@ -184,11 +191,19 @@ class StockCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
+              Sparkline(
+                points: history,
+                color: priceColor,
+                width: 56,
+                height: 26,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     PriceFlash(
                       tickDirection: stock.tickDirection,
@@ -227,6 +242,7 @@ class StockCard extends ConsumerWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

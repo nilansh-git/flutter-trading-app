@@ -20,7 +20,7 @@ class HoldingsScreen extends ConsumerWidget {
         title: const Text('Holdings'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 4),
             child: Center(
               child: Text(
                 'Cash: ${wallet.balance.asCurrency}',
@@ -31,6 +31,7 @@ class HoldingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const ThemeToggleButton(),
         ],
       ),
       body: symbolOrder.symbols.isEmpty
@@ -60,6 +61,7 @@ class HoldingsScreen extends ConsumerWidget {
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemExtent: 92,
                     itemCount: symbolOrder.symbols.length,
                     itemBuilder: (context, index) {
                       final symbol = symbolOrder.symbols[index];

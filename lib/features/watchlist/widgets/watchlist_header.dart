@@ -24,9 +24,10 @@ class WatchlistHeader extends ConsumerWidget implements PreferredSizeWidget {
       return const SizedBox(height: 56);
     }
 
+    final theme = Theme.of(context);
     return Container(
       height: 56,
-      color: AppTheme.surfaceColor,
+      color: theme.colorScheme.surface,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -48,13 +49,15 @@ class WatchlistHeader extends ConsumerWidget implements PreferredSizeWidget {
               selected: isSelected,
               onSelected: (_) => onSelect(watchlist.id),
               selectedColor: AppTheme.primaryGreen.withValues(alpha: 0.2),
-              backgroundColor: AppTheme.cardColor,
+              backgroundColor: theme.cardColor,
               side: BorderSide(
-                color: isSelected ? AppTheme.primaryGreen : AppTheme.borderColor,
+                color: isSelected ? AppTheme.primaryGreen : theme.dividerColor,
                 width: 1.5,
               ),
               labelStyle: TextStyle(
-                color: isSelected ? AppTheme.primaryGreen : AppTheme.textPrimary,
+                color: isSelected
+                    ? AppTheme.primaryGreen
+                    : theme.colorScheme.onSurface,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),

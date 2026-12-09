@@ -21,6 +21,7 @@ class OrdersScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Orders & Wallet'),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             icon: const Icon(Icons.add_shopping_cart),
             tooltip: 'New Order',
