@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 import '../constants/app_constants.dart';
 import '../models/stock.dart';
@@ -62,7 +63,9 @@ class MarketDataFeed {
 
   /// Rolling price history (up to [AppConstants.priceHistoryCapacity] points).
   List<double> getPriceHistory(String symbol) {
-    return List.unmodifiable(_priceHistory[symbol] ?? const []);
+    final history = _priceHistory[symbol];
+    if (history == null || history.isEmpty) return const [];
+    return UnmodifiableListView<double>(history);
   }
 
   /// Current sliding-window (1s) throughput telemetry.

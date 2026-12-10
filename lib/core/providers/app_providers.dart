@@ -609,10 +609,12 @@ final sortedHoldingSymbolsProvider = Provider<SymbolOrder>((ref) {
 class HoldingsSummary {
   final int totalInvestedPaise;
   final int totalCurrentValuePaise;
+  final Map<String, int> currentValueBySymbolPaise;
 
   const HoldingsSummary({
     required this.totalInvestedPaise,
     required this.totalCurrentValuePaise,
+    this.currentValueBySymbolPaise = const {},
   });
 
   double get totalInvested => MoneyUtils.fromPaise(totalInvestedPaise);
@@ -628,10 +630,17 @@ class HoldingsSummary {
       identical(this, other) ||
       other is HoldingsSummary &&
           totalInvestedPaise == other.totalInvestedPaise &&
-          totalCurrentValuePaise == other.totalCurrentValuePaise;
+          totalCurrentValuePaise == other.totalCurrentValuePaise &&
+          mapEquals(currentValueBySymbolPaise, other.currentValueBySymbolPaise);
 
   @override
-  int get hashCode => Object.hash(totalInvestedPaise, totalCurrentValuePaise);
+  int get hashCode => Object.hash(
+        totalInvestedPaise,
+        totalCurrentValuePaise,
+        Object.hashAllUnordered(
+          currentValueBySymbolPaise.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+      );
 }
 
 final holdingsSummaryProvider = Provider<HoldingsSummary>((ref) {
@@ -645,17 +654,21 @@ final holdingsSummaryProvider = Provider<HoldingsSummary>((ref) {
 
   var investedPaise = 0;
   var currentPaise = 0;
+  final valueBySymbol = <String, int>{};
 
   for (final h in holdings.values) {
     investedPaise += h.totalInvestedPaise;
     final livePrice =
         ref.watch(stockPriceProvider(h.symbol))?.lastPrice ?? h.lastPrice;
-    currentPaise += MoneyUtils.toPaise(livePrice) * h.quantity;
+    final valPaise = MoneyUtils.toPaise(livePrice) * h.quantity;
+    currentPaise += valPaise;
+    valueBySymbol[h.symbol] = valPaise;
   }
 
   return HoldingsSummary(
     totalInvestedPaise: investedPaise,
     totalCurrentValuePaise: currentPaise,
+    currentValueBySymbolPaise: Map.unmodifiable(valueBySymbol),
   );
 });
 

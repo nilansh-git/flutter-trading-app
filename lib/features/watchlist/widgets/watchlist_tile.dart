@@ -112,10 +112,13 @@ class WatchlistTile extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        ChangePillBadge(
-                          change: stock.change,
-                          changePercent: stock.changePercent,
-                          compact: true,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: ChangePillBadge(
+                            change: stock.change,
+                            changePercent: stock.changePercent,
+                          ),
                         ),
                       ],
                     ),

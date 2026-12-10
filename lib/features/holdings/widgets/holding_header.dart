@@ -15,7 +15,6 @@ class HoldingsSummaryCard extends ConsumerWidget {
     final realizedPaise = ref.watch(realizedPnlPaiseProvider);
     final wallet = ref.watch(walletProvider);
     final symbolOrder = ref.watch(sortedHoldingSymbolsProvider);
-    final holdings = ref.watch(holdingsProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -25,15 +24,11 @@ class HoldingsSummaryCard extends ConsumerWidget {
     final realizedColor =
         realizedPaise >= 0 ? AppTheme.primaryGreen : AppTheme.primaryRed;
 
-    // Build multi-color portfolio allocation segments
+    // Build multi-color portfolio allocation segments from summary snapshot
     final segments = <(Color, int)>[];
     for (var i = 0; i < symbolOrder.symbols.length; i++) {
       final sym = symbolOrder.symbols[i];
-      final h = holdings[sym];
-      if (h == null) continue;
-      final livePrice =
-          ref.watch(stockPriceProvider(sym))?.lastPrice ?? h.lastPrice;
-      final valPaise = MoneyUtils.toPaise(livePrice) * h.quantity;
+      final valPaise = summary.currentValueBySymbolPaise[sym] ?? 0;
       if (valPaise > 0) {
         final color =
             AppTheme.allocationPalette[i % AppTheme.allocationPalette.length];
