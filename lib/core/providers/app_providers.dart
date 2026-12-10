@@ -54,9 +54,13 @@ class PricesNotifier extends StateNotifier<Map<String, Stock>> {
     }
     _subscription = _feed.priceStream.listen((updates) {
       if (!mounted) return;
-      if (_feed.isRunning && _feed.tickIntervalMs <= 60) {
+      if (_feed.isRunning &&
+          _feed.tickIntervalMs <= AppConstants.coalesceThresholdMs) {
         _pendingUpdates.addAll(updates);
-        _coalesceTimer ??= Timer(const Duration(milliseconds: 33), _flushPending);
+        _coalesceTimer ??= Timer(
+          const Duration(milliseconds: AppConstants.coalesceIntervalMs),
+          _flushPending,
+        );
       } else {
         if (_pendingUpdates.isNotEmpty) {
           _pendingUpdates.addAll(updates);

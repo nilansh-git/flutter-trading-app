@@ -52,7 +52,7 @@ flowchart LR
 ```
 
 ### Key Engineering Decisions
-- **Zero Floating-Point Drift (`MoneyUtils`):** All prices, wallet balances, cost bases (`totalInvestedPaise`), order values, and P&L calculations run in integer **paise** (`100 paise = ₹1.00`), verified across a 1,000-step randomized trade/tick stress test.
+- **Zero Floating-Point Drift (`MoneyUtils`):** All prices, wallet balances, cost bases (`totalInvestedPaise`), order values, `Stock.change` / `changePercent`, and P&L calculations run in integer **paise** (`100 paise = ₹1.00`), preserving `soldCostPaise + remainingInvestedPaise == totalInvestedPaise` across partial sells and verified over a 1,000-step randomized trade/tick stress test.
 - **Fine-Grained Rebuild Isolation:** Screens never watch the entire price map at the root scaffold. Each row subscribes via `stockPriceProvider(symbol)` (`select`), wrapped in `RepaintBoundary` with fixed `itemExtent` list scrolling.
 - **Storage Hardening & Recovery:** `StorageService` validates loaded JSON on startup (clamping/filtering corrupt entries, negative balances, unknown symbols, and duplicate IDs) and surfaces non-fatal recovery notices.
 - **Lifecycle Awareness:** `WidgetsBindingObserver` pauses the mock timer when backgrounded and resumes cleanly on foreground.
@@ -86,7 +86,7 @@ lib/
 ## Getting Started
 
 ### Prerequisites
-- Flutter SDK (stable channel, 3.16+ / Dart 3.2+)
+- Flutter SDK (stable channel, 3.16+ / Dart 3.2+ — tested on **Flutter 3.47.6 / Dart 3.13.5**, pinned in `.flutter-version`)
 
 ### Run the App
 ```bash

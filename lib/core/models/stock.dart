@@ -11,8 +11,6 @@ class Stock {
   final DateTime lastUpdated;
   final int tickDirection; // 1 = up, -1 = down, 0 = initial/unchanged
   final int tickVersion;
-  final double changePercent;
-  final bool isUp;
 
   const Stock({
     required this.symbol,
@@ -24,15 +22,20 @@ class Stock {
     this.tickDirection = 0,
     this.tickVersion = 0,
   })  : dayHigh = dayHigh ?? lastPrice,
-        dayLow = dayLow ?? lastPrice,
-        changePercent = previousClose != 0
-            ? ((lastPrice - previousClose) / previousClose) * 100
-            : 0,
-        isUp = lastPrice >= previousClose;
+        dayLow = dayLow ?? lastPrice;
 
-  double get change => MoneyUtils.fromPaise(
-        MoneyUtils.toPaise(lastPrice) - MoneyUtils.toPaise(previousClose),
-      );
+  int get changePaise =>
+      MoneyUtils.toPaise(lastPrice) - MoneyUtils.toPaise(previousClose);
+
+  double get change => MoneyUtils.fromPaise(changePaise);
+
+  double get changePercent {
+    final prevPaise = MoneyUtils.toPaise(previousClose);
+    if (prevPaise == 0) return 0.0;
+    return (changePaise / prevPaise) * 100;
+  }
+
+  bool get isUp => changePaise >= 0;
 
   /// Create a new stock with an updated price (for price ticks).
   Stock copyWith({

@@ -64,6 +64,12 @@ class AppConstants {
   /// Stress test tick interval (5+ ticks/sec per stock = 50+ ticks/sec overall)
   static const int stressTickIntervalMs = 50;
 
+  /// Coalesce rapid UI updates when feed interval is at or below this threshold
+  static const int coalesceThresholdMs = 60;
+
+  /// Batch interval (~30fps) for coalescing rapid stress-mode bursts
+  static const int coalesceIntervalMs = 33;
+
   /// Rolling history length kept per stock for sparklines
   static const int priceHistoryCapacity = 30;
 
