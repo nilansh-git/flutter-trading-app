@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../core/models/stock.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/utils/haptics.dart';
 import '../theme/app_theme.dart';
@@ -100,93 +99,6 @@ class _PriceFlashState extends State<PriceFlash>
         },
       ),
     );
-  }
-}
-
-/// Stock price row widget - reusable for watchlist, holdings, live prices.
-class StockPriceRow extends StatelessWidget {
-  final Stock stock;
-  final VoidCallback? onTap;
-  final bool showFlash;
-  final bool compact;
-
-  const StockPriceRow({
-    super.key,
-    required this.stock,
-    this.onTap,
-    this.showFlash = true,
-    this.compact = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isUp = stock.isUp;
-    final priceColor = isUp ? AppTheme.primaryGreen : AppTheme.primaryRed;
-    final changeText =
-        '${stock.change >= 0 ? '+' : ''}${stock.change.toStringAsFixed(2)} (${stock.changePercent.asPercent}%)';
-
-    final row = InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 16,
-          vertical: compact ? 8 : 12,
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: compact ? 76 : 96,
-              child: Text(
-                stock.symbol,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: compact ? 14 : 16,
-                    ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: Text(
-                stock.lastPrice.asCurrency,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: compact ? 14 : 16,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                textAlign: TextAlign.right,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: Text(
-                changeText,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: priceColor,
-                      fontWeight: FontWeight.w500,
-                      fontSize: compact ? 12 : 13,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                textAlign: TextAlign.right,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (showFlash) {
-      return PriceFlash(
-        tickDirection: stock.tickDirection,
-        tickVersion: stock.tickVersion,
-        child: row,
-      );
-    }
-
-    return row;
   }
 }
 

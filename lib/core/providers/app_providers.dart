@@ -22,7 +22,7 @@ final marketDataFeedProvider = Provider<MarketDataFeed>((ref) {
   if (!feed.isInitialized) {
     feed.initialize();
   }
-  ref.onDispose(feed.dispose);
+  ref.onDispose(feed.pause);
   return feed;
 });
 
@@ -54,9 +54,9 @@ class PricesNotifier extends StateNotifier<Map<String, Stock>> {
     }
     _subscription = _feed.priceStream.listen((updates) {
       if (!mounted) return;
-      if (_feed.isRunning && _feed.tickIntervalMs <= 80) {
+      if (_feed.isRunning && _feed.tickIntervalMs <= 60) {
         _pendingUpdates.addAll(updates);
-        _coalesceTimer ??= Timer(const Duration(milliseconds: 16), _flushPending);
+        _coalesceTimer ??= Timer(const Duration(milliseconds: 33), _flushPending);
       } else {
         if (_pendingUpdates.isNotEmpty) {
           _pendingUpdates.addAll(updates);
@@ -657,6 +657,12 @@ final holdingsSummaryProvider = Provider<HoldingsSummary>((ref) {
     totalInvestedPaise: investedPaise,
     totalCurrentValuePaise: currentPaise,
   );
+});
+
+/// Static invested capital across all holdings (changes only on Buy/Sell, never on ticks).
+final totalInvestedPaiseProvider = Provider<int>((ref) {
+  final holdings = ref.watch(holdingsProvider);
+  return holdings.values.fold<int>(0, (sum, h) => sum + h.totalInvestedPaise);
 });
 
 // ========== Live Market Filter, Sort & Pulse ==========

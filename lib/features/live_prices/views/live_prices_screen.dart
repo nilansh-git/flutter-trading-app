@@ -309,10 +309,10 @@ class _CompactBreadthPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pulse = ref.watch(marketPulseProvider);
+    final (adv, dec) = ref.watch(
+      marketPulseProvider.select((p) => (p.advancers, p.decliners)),
+    );
     final theme = Theme.of(context);
-    final adv = pulse.advancers;
-    final dec = pulse.decliners;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),

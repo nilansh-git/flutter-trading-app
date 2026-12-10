@@ -18,7 +18,7 @@ A high-craft, real-time Flutter trading application implementing multi-watchlist
 - **Single source of truth** (`MarketDataFeed`) broadcasting selective per-tick updates and maintaining a 30-point rolling price history for inline **custom-painted sparklines** (`SparklinePainter`).
 - **Intraday High/Low range bars** (`RangeBar`), company/sector metadata, ticker badges, and pill-shaped change indicators (`ChangePillBadge`).
 - **Tick-direction flash animations** (`PriceFlash`) that trigger green on up-ticks and red on down-ticks, isolated inside `RepaintBoundary` layers.
-- **Market Breadth hero banner** showing live Advancers vs. Decliners and average market `%`.
+- **Compact Market Breadth pill** showing live Advancers vs. Decliners (`adv▲ dec▼`).
 - **Search, filter (`All`, `Gainers`, `Losers`), and sort** (`Default`, `Top Gainers`, `Top Losers`, `A-Z`, `Price High-Low`).
 - **Configurable tick rate & Stress Telemetry HUD**: `Slow (1s)`, `Normal (500ms)`, `Fast (150ms)`, and `Stress (50ms)` (100+ stock updates/sec) with live `Ticks/s`, `Updates/s`, `UI Frame` FPS readout, and `Pause`/`Resume`.
 
@@ -43,7 +43,7 @@ A high-craft, real-time Flutter trading application implementing multi-watchlist
 
 ```mermaid
 flowchart LR
-    Feed["MarketDataFeed (Singleton / Isolated)\n30-tick history + telemetry"] -->|"priceStream (changed symbols)"| Prices["PricesNotifier\n(60fps coalesced in stress mode)"]
+    Feed["MarketDataFeed (Singleton / Isolated)\n30-tick history + telemetry"] -->|"priceStream (changed symbols)"| Prices["PricesNotifier\n(30fps coalesced in stress mode)"]
     Prices -->|"select(symbol)"| Cell["stockPriceProvider(symbol)\nWatchlistTile / StockCard / HoldingTile"]
     Cell -->|"rebuilds only changed symbol"| Flash["RepaintBoundary + PriceFlash"]
     Feed -->|"exact latest quote"| Exec["TradeExecutor + AsyncMutex\n(Buy / Sell / Realized P&L / Reset)"]
@@ -71,7 +71,7 @@ lib/
 │   └── utils/           # MoneyUtils, InputSanitizer, AsyncMutex, AppHaptics
 ├── features/
 │   ├── watchlist/       # WatchlistScreen, ManageWatchlistsSheet, AddStockDialog, tiles
-│   ├── live_prices/     # LivePricesScreen, MarketPulseBanner, StressTelemetryPanel
+│   ├── live_prices/     # LivePricesScreen, StockCard, CompactBreadthPill, StressTelemetryPanel
 │   ├── buy_sell_ticket/ # BuySellTicketScreen, OrderConfirmationScreen
 │   ├── holdings/        # HoldingsScreen, HoldingsSummaryCard, HoldingsSortBar, HoldingTile
 │   └── orders/          # OrdersScreen, Trade Receipt sheet, Demo Reset
@@ -95,6 +95,12 @@ cd flutter-trading-app
 flutter pub get
 flutter run
 ```
+
+---
+
+## Walkthrough Video
+
+- **Demo Recording (Loom / Screen Recording):** _Attach your end-to-end walkthrough link here before submission._
 
 ---
 

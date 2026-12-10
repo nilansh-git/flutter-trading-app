@@ -11,7 +11,6 @@ class Stock {
   final DateTime lastUpdated;
   final int tickDirection; // 1 = up, -1 = down, 0 = initial/unchanged
   final int tickVersion;
-  final double change;
   final double changePercent;
   final bool isUp;
 
@@ -26,11 +25,14 @@ class Stock {
     this.tickVersion = 0,
   })  : dayHigh = dayHigh ?? lastPrice,
         dayLow = dayLow ?? lastPrice,
-        change = ((lastPrice * 100) - (previousClose * 100)) / 100,
         changePercent = previousClose != 0
             ? ((lastPrice - previousClose) / previousClose) * 100
             : 0,
         isUp = lastPrice >= previousClose;
+
+  double get change => MoneyUtils.fromPaise(
+        MoneyUtils.toPaise(lastPrice) - MoneyUtils.toPaise(previousClose),
+      );
 
   /// Create a new stock with an updated price (for price ticks).
   Stock copyWith({

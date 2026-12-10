@@ -20,7 +20,7 @@ class HoldingTile extends ConsumerWidget {
     }
 
     final stock = ref.watch(stockPriceProvider(symbol));
-    final summary = ref.watch(holdingsSummaryProvider);
+    final totalInvestedAllPaise = ref.watch(totalInvestedPaiseProvider);
     final livePrice = stock?.lastPrice ?? holding.lastPrice;
     final currentValuePaise = MoneyUtils.toPaise(livePrice) * holding.quantity;
     final pnlPaise = currentValuePaise - holding.totalInvestedPaise;
@@ -30,8 +30,8 @@ class HoldingTile extends ConsumerWidget {
         ? (pnlPaise / holding.totalInvestedPaise) * 100
         : 0.0;
 
-    final weightPct = summary.totalCurrentValuePaise > 0
-        ? (currentValuePaise / summary.totalCurrentValuePaise) * 100
+    final weightPct = totalInvestedAllPaise > 0
+        ? (holding.totalInvestedPaise / totalInvestedAllPaise) * 100
         : 0.0;
 
     final isProfit = pnlPaise >= 0;

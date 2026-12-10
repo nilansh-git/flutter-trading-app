@@ -163,6 +163,18 @@ class _BuySellTicketScreenState extends ConsumerState<BuySellTicketScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Re-validate active quantity inline whenever the selected stock's LTP ticks.
+    ref.listen(stockPriceProvider(_selectedSymbol), (previous, next) {
+      if (previous?.lastPrice != next?.lastPrice &&
+          _quantityController.text.trim().isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _formKey.currentState?.validate();
+          }
+        });
+      }
+    });
+
     final stock = ref.watch(stockPriceProvider(_selectedSymbol));
     final history = ref.watch(stockHistoryProvider(_selectedSymbol));
     final wallet = ref.watch(walletProvider);
