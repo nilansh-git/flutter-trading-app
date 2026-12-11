@@ -172,10 +172,35 @@ class AppTheme {
               color: selected ? const Color(0xFF00B386) : lightTextMuted,
             );
           }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              color: selected ? const Color(0xFF00B386) : lightTextMuted,
+              size: 24,
+            );
+          }),
         ),
         navigationRailTheme: NavigationRailThemeData(
           backgroundColor: lightSurface,
           indicatorColor: const Color(0xFF00B386).withValues(alpha: 0.14),
+          selectedIconTheme: const IconThemeData(
+            color: Color(0xFF00B386),
+            size: 24,
+          ),
+          unselectedIconTheme: IconThemeData(
+            color: lightTextMuted,
+            size: 24,
+          ),
+          selectedLabelTextStyle: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF00B386),
+          ),
+          unselectedLabelTextStyle: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: lightTextMuted,
+          ),
         ),
         dialogTheme: DialogThemeData(
           backgroundColor: lightSurface,
@@ -330,10 +355,35 @@ class AppTheme {
               color: selected ? primaryGreen : textMuted,
             );
           }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              color: selected ? primaryGreen : textMuted,
+              size: 24,
+            );
+          }),
         ),
         navigationRailTheme: NavigationRailThemeData(
           backgroundColor: surfaceColor,
           indicatorColor: primaryGreen.withValues(alpha: 0.16),
+          selectedIconTheme: IconThemeData(
+            color: primaryGreen,
+            size: 24,
+          ),
+          unselectedIconTheme: IconThemeData(
+            color: textMuted,
+            size: 24,
+          ),
+          selectedLabelTextStyle: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: primaryGreen,
+          ),
+          unselectedLabelTextStyle: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: textMuted,
+          ),
         ),
         dialogTheme: DialogThemeData(
           backgroundColor: surfaceColor,

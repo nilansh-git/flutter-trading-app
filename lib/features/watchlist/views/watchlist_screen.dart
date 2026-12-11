@@ -172,56 +172,60 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                 Expanded(
                   child: SizedBox(
                     height: 42,
-                    child: TextField(
-                    controller: _searchController,
-                    style: const TextStyle(fontSize: 13.5),
-                    textAlignVertical: TextAlignVertical.center,
-                    decoration: InputDecoration(
-                      hintText: 'Filter ${watchlist.name}...',
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 38,
-                        maxHeight: 42,
-                      ),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 17),
-                              padding: EdgeInsets.zero,
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                      suffixIconConstraints: const BoxConstraints(
-                        minWidth: 36,
-                        maxHeight: 42,
+                    child: Center(
+                      child: TextField(
+                        controller: _searchController,
+                        style: const TextStyle(fontSize: 13.5),
+                        textAlignVertical: TextAlignVertical.center,
+                        decoration: InputDecoration(
+                          hintText: 'Filter ${watchlist.name}...',
+                          prefixIcon: const Icon(Icons.search, size: 18),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 38,
+                            maxHeight: 42,
+                          ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear, size: 17),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 36,
+                            maxHeight: 42,
+                          ),
+                        ),
+                        onChanged: (v) => setState(() => _searchQuery = v),
                       ),
                     ),
-                    onChanged: (v) => setState(() => _searchQuery = v),
                   ),
                 ),
-              ),
               const SizedBox(width: 8),
               SizedBox(
                 height: 42,
-                child: FilledButton.tonalIcon(
-                  onPressed: () => _showAddStockDialog(watchlist.id),
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text(
-                    'Add',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    backgroundColor:
-                        theme.colorScheme.primary.withValues(alpha: 0.14),
-                    foregroundColor: theme.colorScheme.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                child: Center(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _showAddStockDialog(watchlist.id),
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text(
+                      'Add',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      backgroundColor:
+                          theme.colorScheme.primary.withValues(alpha: 0.14),
+                      foregroundColor: theme.colorScheme.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ),
