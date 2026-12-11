@@ -165,12 +165,14 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: TextField(
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 42,
+                    child: TextField(
                     controller: _searchController,
                     style: const TextStyle(fontSize: 13.5),
                     textAlignVertical: TextAlignVertical.center,
@@ -226,6 +228,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
               ),
             ],
           ),
+        ),
         ),
         if (isFiltering)
           Padding(
@@ -357,6 +360,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
       SnackBar(
         content: Text('$symbol removed from watchlist'),
         behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        persist: false,
         action: SnackBarAction(
           label: 'UNDO',
           onPressed: () {
