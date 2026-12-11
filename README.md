@@ -100,7 +100,7 @@ flutter run
 
 ## Walkthrough Video
 
-- **Demo Recording (Loom / Screen Recording):** _Attach your end-to-end walkthrough link here before submission._
+- **Demo Recording (Loom / Screen Recording):** https://drive.google.com/file/d/1J6SsERjHU6GkGqpoU-nozV1g5xBEYWpM/view?usp=sharing
 
 ---
 
